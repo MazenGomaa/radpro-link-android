@@ -1,0 +1,88 @@
+import 'dart:convert';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:radprolink/device/radpro_client.dart';
+
+import '../fakes/fake_transport.dart';
+
+void main() {
+  test('one request in flight, replies matched in order', () async {
+    final t = FakeTransport(handler: (r) => r == 'GET a' ? 'OK 1' : 'OK 2');
+    final c = RadProClient(t);
+    final f1 = c.request('GET a');
+    final f2 = c.request('GET b');
+    expect((await f1).value, '1');
+    expect((await f2).value, '2');
+    expect(t.sent, ['GET a', 'GET b']);
+    c.dispose();
+  });
+
+  test('second request is not written before the first is answered', () {
+    fakeAsync((async) {
+      final t = FakeTransport(handler: (r) => r == 'GET a' ? null : 'OK 2');
+      final c = RadProClient(t);
+      c.request('GET a').then((_) {}, onError: (_) {});
+      c.request('GET b').then((_) {}, onError: (_) {});
+      async.flushMicrotasks();
+      expect(t.sent, ['GET a']);
+      expect(c.busy, isTrue);
+    });
+  });
+
+  test('ERROR reply resolves with ok=false', () async {
+    final t = FakeTransport(handler: (_) => 'ERROR');
+    final c = RadProClient(t);
+    final r = await c.request('GET nope');
+    expect(r.ok, isFalse);
+    c.dispose();
+  });
+
+  test('silent device -> RadProTimeout after 3 s inactivity', () {
+    fakeAsync((async) {
+      final c = RadProClient(FakeTransport());
+      Object? err;
+      c.request('GET a').then((_) {}, onError: (e) { err = e; });
+      async.elapse(const Duration(milliseconds: 2900));
+      expect(err, isNull);
+      async.elapse(const Duration(milliseconds: 200));
+      expect(err, isA<RadProTimeout>());
+      expect(c.busy, isFalse);
+    });
+  });
+
+  test('slow long reply does not time out while bytes keep arriving', () {
+    fakeAsync((async) {
+      final t = FakeTransport();
+      final c = RadProClient(t);
+      String? got;
+      c.request('GET datalog').then((r) => got = r.value);
+      async.flushMicrotasks();
+      for (final b in latin1.encode('OK abcdefghij')) {
+        t.emit([b]);
+        async.elapse(const Duration(seconds: 1));
+      }
+      expect(got, isNull);
+      t.emit(latin1.encode('\r\n'));
+      async.flushMicrotasks();
+      expect(got, 'abcdefghij');
+    });
+  });
+
+  test('unplug mid-request -> RadProClosed, later requests fail fast', () {
+    fakeAsync((async) {
+      final t = FakeTransport();
+      final c = RadProClient(t);
+      Object? err1;
+      Object? err2;
+      c.request('GET a').then((_) {}, onError: (e) { err1 = e; });
+      async.flushMicrotasks();
+      t.unplug();
+      async.flushMicrotasks();
+      expect(err1, isA<RadProClosed>());
+      c.request('GET b').then((_) {}, onError: (e) { err2 = e; });
+      async.flushMicrotasks();
+      expect(err2, isA<RadProClosed>());
+    });
+  });
+}

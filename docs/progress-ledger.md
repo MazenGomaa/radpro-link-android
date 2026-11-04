@@ -4,3 +4,5 @@ Spec: none separate (decisions in CLAUDE.md + plan Global Constraints).
 Ruling: no git worktree; work in place in android-app/ on main — android-app/ is untracked, user wants all work inside it and approved a commit per task — cost if wrong: commits land on main of the private repo.
 Ruling: skill scripts (task-start/task-done) write to repo-root .superpowers/, outside android-app/ (rule 5) — ledger kept here in docs/progress-ledger.md, tasks read from the plan directly, test results recorded by hand — cost if wrong: none.
 Task 1: complete (flutter test → 9/9 pass, flutter analyze clean)
+Ruling: usb_serial 0.5.2 does not build with AGP 9.1 (jcenter(), AGP 4.1 buildscript) — vendored a patched copy in third_party/usb_serial (only android/build.gradle changed) and used it as a path dependency — cost if wrong: copy must be maintained/replaced if the package is updated.
+Task 2: complete (flutter test → 20/20 pass, flutter analyze clean; APK 1 1.0.0+1 built, awaiting user test report)
