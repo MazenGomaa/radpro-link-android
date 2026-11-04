@@ -2,11 +2,31 @@ import 'package:flutter/material.dart';
 
 import '../debug/debug_log_screen.dart';
 import '../device/device_service.dart';
+import '../logging/log_recorder.dart';
+import '../model/models.dart';
 
 class LiveScreen extends StatelessWidget {
-  const LiveScreen({super.key, required this.device});
+  const LiveScreen({super.key, required this.device, required this.recorder});
 
   final DeviceService device;
+  final LogRecorder recorder;
+
+  Future<void> _start(BuildContext context) async {
+    final unit = await showDialog<DoseUnit>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Dose unit for this log'),
+        children: [
+          for (final u in DoseUnit.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(ctx).pop(u),
+              child: Text(u == DoseUnit.cpm ? 'cpm only' : u.label),
+            ),
+        ],
+      ),
+    );
+    if (unit != null) await recorder.start(unit);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +43,7 @@ class LiveScreen extends StatelessWidget {
         ],
       ),
       body: ListenableBuilder(
-        listenable: device,
+        listenable: Listenable.merge([device, recorder]),
         builder: (context, _) {
           final r = device.latest;
           final connected = device.state == ConnState.connected;
@@ -57,6 +77,20 @@ class LiveScreen extends StatelessWidget {
               _row('Tube', device.tubeType ?? '--'),
               _row('Sensitivity', sens != null ? '$sens cpm/(µSv/h)' : '--'),
               const SizedBox(height: 24),
+              if (recorder.recording)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                      'Logging: ${recorder.readingCount} readings (${recorder.unit!.label})',
+                      style: text.titleMedium),
+                ),
+              OutlinedButton(
+                onPressed: recorder.recording
+                    ? recorder.stop
+                    : (connected ? () => _start(context) : null),
+                child: Text(recorder.recording ? 'Stop log' : 'Start log'),
+              ),
+              const SizedBox(height: 8),
               FilledButton(
                 onPressed: device.state == ConnState.connecting
                     ? null

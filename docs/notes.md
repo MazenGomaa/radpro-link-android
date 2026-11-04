@@ -40,3 +40,8 @@
 ## 2026-11-04: APK 1 accepted (1.0.0+4)
 - Log 21:16: `KICK` 0.5 s after `TX GET deviceId`, `RX-KICK flushed 2 lines`, id shown on screen (`UNI-T UT334A · Rad Pro 3.1.2test2/en · 0123456789abcdef01234567`), no poll failures. The CH340 full-packet explanation is now confirmed by the fix working.
 - Task 2 done. Save-log gave `Saved: /document/1814` (content URI, works). Next: Task 3 (SQLite, background logging).
+
+## 2026-11-04: APK 2 (1.0.0+5) sent
+- Task 3 done: SQLite store (sessions/readings), LogRecorder, Android foreground service (type connectedDevice, notification "Rad Pro Link: logging, N readings"), Start/Stop log with unit picker on the Live screen. App start closes dangling sessions (debug log shows how many).
+- Test checklist for the user: install over +4; plug unit; allow the notification permission when asked; Start log, pick µGy/h; check the notification; screen OFF for 10 minutes; screen on: reading count about +600; unplug and replug during logging: same session continues; Stop log; save the debug log.
+- Open risk: Samsung battery optimisation may kill the service; the log will show it (`FGS` lines, gaps in readings).

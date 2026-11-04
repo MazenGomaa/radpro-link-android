@@ -11,3 +11,6 @@ Task 2 (follow-up): late-reply settle + initial-read retry + Save log button; 23
 Task 2 (follow-up 2): deviceId last/no retry + RX-PART diagnostics; 25/25 tests; 1.0.0+3 sent (arm64), awaiting log
 Task 2 (follow-up 3): CH340 full-packet quirk -> kick after 500 ms silence; 28/28 tests; 1.0.0+4 sent (arm64), awaiting log
 Task 2: ACCEPTED by user log (1.0.0+4, kick fix confirmed). Next: Task 3
+Task 3 Ruling: LogRecorder takes a `ReadingSource` interface (DeviceService implements it) and a `BackgroundService` interface instead of the concrete DeviceService/plugin — lets the tests run without timers or the plugin; same behaviour — cost if wrong: none.
+Task 3 Ruling: no unique index on readings(session_id, device_time) — phone sessions store the unit clock raw and two polls can land in the same device second, which would reject a reading; Task 5's importer dedupes by checking existing device_time values for that session — cost if wrong: import slightly slower.
+Task 3: complete (flutter test -> 37/37 pass, flutter analyze clean; sqflite_common_ffi runs on this Windows PC). APK 2 = 1.0.0+5 sent (arm64), awaiting user test report.

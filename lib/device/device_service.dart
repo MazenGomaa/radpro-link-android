@@ -6,11 +6,12 @@ import '../debug/debug_log.dart';
 import '../model/models.dart';
 import '../protocol/replies.dart';
 import 'radpro_client.dart';
+import 'reading_source.dart';
 import 'serial_transport.dart';
 
 enum ConnState { disconnected, connecting, connected }
 
-class DeviceService extends ChangeNotifier {
+class DeviceService extends ChangeNotifier implements ReadingSource {
   DeviceService({
     required this.opener,
     this.pollInterval = const Duration(seconds: 1),
@@ -35,12 +36,15 @@ class DeviceService extends ChangeNotifier {
       StreamController<LiveReading>.broadcast();
 
   ConnState get state => _state;
+  @override
   DeviceInfo? get info => _info;
+  @override
   double? get sensitivity => _sensitivity;
   String? get tubeType => _tubeType;
   bool? get poweredOn => _poweredOn;
   double? get timeZone => _timeZone;
   LiveReading? get latest => _latest;
+  @override
   Stream<LiveReading> get readings => _readings.stream;
   RadProClient? get client => _client;
 
