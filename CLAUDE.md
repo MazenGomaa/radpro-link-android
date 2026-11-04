@@ -19,12 +19,11 @@ logs its data, and shows it later. Nothing is decided yet beyond that: plan with
 - App decisions and APK test results: `docs/notes.md` (dated).
 
 ## Next session (start here)
-Executing `docs/plans/2026-11-04-rad-pro-link.md` **natively, inline** (user chose; commit after each task = yes).
-Progress: `docs/progress-ledger.md` (Tasks 1-3 done, rulings listed there). Tasks 1-2 accepted by user logs
-(APK 1, 1.0.0+4). **Task 3 built and sent as APK 2 = 1.0.0+5 (arm64), awaiting the user's test report**
-(checklist in `docs/notes.md`, 2026-11-04 "APK 2"). Next: read the user's log, log the result in `docs/notes.md`,
-fix what it shows, then Task 4 (stats, history, chart, CSV; APK 3 = +6 or higher), then 5, 6.
-Git: `android-app/` is committed in the private repo (last commit `43337a1`).
+Plan `docs/plans/2026-11-04-rad-pro-link.md`: **all 6 tasks implemented** (ledger `docs/progress-ledger.md`, 80 tests).
+**APK 3 = 1.0.0+6 (arm64) sent 2026-11-04, covers Tasks 4-6 and the open APK 2 checks; awaiting the user's
+step-by-step test report** (checklist: `docs/notes.md`, 2026-11-04 "APK 3"). Next: log results there, fix what the
+logs show (next APK = +7 or higher). Open firmware question for the user: unit stores whole-hour zones only.
+Git: last code commit `626f6e1` (Task 6).
 
 Hard-won facts (details in `docs/notes.md`):
 - Test phone: Samsung test phone (arm64). Send only `app-arm64-v8a-release.apk`.

@@ -45,3 +45,21 @@
 - Task 3 done: SQLite store (sessions/readings), LogRecorder, Android foreground service (type connectedDevice, notification "Rad Pro Link: logging, N readings"), Start/Stop log with unit picker on the Live screen. App start closes dangling sessions (debug log shows how many).
 - Test checklist for the user: install over +4; plug unit; allow the notification permission when asked; Start log, pick µGy/h; check the notification; screen OFF for 10 minutes; screen on: reading count about +600; unplug and replug during logging: same session continues; Stop log; save the debug log.
 - Open risk: Samsung battery optimisation may kill the service; the log will show it (`FGS` lines, gaps in readings).
+
+## 2026-11-04: APK 3 (1.0.0+6) built: Tasks 4-6 together
+- User asked to do the next tasks first and test afterwards, so Tasks 4, 5, 6 were built back to back (80 unit tests, analyze clean) and one APK covers them plus the still-open APK 2 checks.
+- Task 4: bottom nav Live / History / Controls; History list (swipe to delete, confirm); Session screen with Chart (pinch zoom/pan, right axis = dose rate), Stats, Table; CSV export via share sheet (UTC ISO time, `.` decimals). Live screen shows the dose rate in the recording session's unit (hidden for cpm-only).
+- Task 5: History > "Download from unit" (asks the dose unit for the imported sessions), progress in bytes, Cancel (discards the reply once the unit finishes sending). Re-download adds only new records; a unit session that grew is appended to.
+- Task 6: Controls tab: device card (id, UID, tube, sensitivity, power, unit zone, unit clock, clock minus phone), Sync time & zone, Power switch, Set tube time / pulse count, Erase unit datalog (confirm).
+- Firmware fact (read-only, `rtc.c` `setDeviceTimeZone`): the unit stores **whole-hour zones only** (`(int)(value + 12) - 12`); a phone offset like +5:30 becomes +5 (−3:30 becomes −4). The app warns before syncing in that case.
+- Test checklist (one step at a time, user reports each):
+  1. Install over +5, plug unit: connects, id on screen, three tabs.
+  2. (APK 2 checks) Live > Start log, pick µGy/h: notification shown, dose rate shown in µGy/h.
+  3. Screen off 10 min, screen on: reading count about +600.
+  4. Unplug and replug while logging: same session continues. Stop log.
+  5. History: the session is listed; open it: Chart (pinch/drag), Stats, Table look right.
+  6. Export CSV (share icon) to Files/Drive and open it.
+  7. History > Download from unit: sessions appear (device icon); download again: "0 record(s) added".
+  8. Controls: card values; Sync time & zone: clock minus phone about 0 s.
+  9. Power switch off, then on. Set tube time to its current value (pre-filled).
+  10. Erase unit datalog only if the user wants it. Then debug log > Save/Copy.
