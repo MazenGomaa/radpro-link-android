@@ -10,3 +10,4 @@ Ruling: debug APK too large to send (144 MB > 30 MiB) — APKs are release split
 Task 2 (follow-up): late-reply settle + initial-read retry + Save log button; 23/23 tests; 1.0.0+2 sent (arm64), awaiting report
 Task 2 (follow-up 2): deviceId last/no retry + RX-PART diagnostics; 25/25 tests; 1.0.0+3 sent (arm64), awaiting log
 Task 2 (follow-up 3): CH340 full-packet quirk -> kick after 500 ms silence; 28/28 tests; 1.0.0+4 sent (arm64), awaiting log
+Task 2: ACCEPTED by user log (1.0.0+4, kick fix confirmed). Next: Task 3

@@ -36,3 +36,7 @@
 - **Root cause (hypothesis that fits all three logs, not yet confirmed on the bench): CH340 quirk.** The id reply is exactly 64 bytes (`OK ` + 12 + `;` + 21 + `;` + 24 hex + CRLF) = two full 32-byte USB packets; the CH340 sends no zero-length packet, so Android's read keeps waiting for a short packet and delivers the reply only together with the next short reply. This is NOT a firmware bug and not a timing bug in the app. It affects any reply whose length is a multiple of 32 bytes (also the end of about 1 in 32 datalog downloads).
 - Fix in +4 (`RadProClient`): after 500 ms of silence while a request is in flight, send a "kick" (`GET devicePower`, short reply) to flush the stuck bytes. Lines then arrive as [real reply, kick reply]: first completes the request, second is dropped (`RX-KICK` log lines). A lone line `OK 0`/`OK 1` is the kick reply only, so the request fails (original lost); any other lone line is taken as the real, slow reply. Tests use a fake transport that reproduces the quirk (`holdFullPackets`).
 - Check in the +4 log: a `KICK` line about 0.5 s after `TX GET deviceId`, then `RX-KICK flushed 2 lines`, and the unit id on screen.
+
+## 2026-11-04: APK 1 accepted (1.0.0+4)
+- Log 21:16: `KICK` 0.5 s after `TX GET deviceId`, `RX-KICK flushed 2 lines`, id shown on screen (`UNI-T UT334A · Rad Pro 3.1.2test2/en · 0123456789abcdef01234567`), no poll failures. The CH340 full-packet explanation is now confirmed by the fix working.
+- Task 2 done. Save-log gave `Saved: /document/1814` (content URI, works). Next: Task 3 (SQLite, background logging).
