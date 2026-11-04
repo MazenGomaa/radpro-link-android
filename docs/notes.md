@@ -11,3 +11,8 @@
 - Plan written: `docs/plans/2026-11-04-rad-pro-link.md` (6 tasks, 4 test APKs). Not started.
 - Build deferred to a new session (user). Open: execution method (Native recommended / Subagent-driven) and
   whether to commit after each task: ask at the start of that session.
+
+## 2026-11-04: APK 1 (1.0.0+1) sent
+- Plan Tasks 1-2 done (20 unit tests green). usb_serial 0.5.2 needed a patched Gradle file for AGP 9.1 (`third_party/usb_serial`).
+- Debug APK 144 MB > 30 MiB upload limit; sent release split-per-ABI APKs (arm64 15 MB, v7a 13 MB) as the user suggested (RFwalker approach).
+- Waiting for the user's test report + pasted debug log (checklist: install; plug unit; allow USB permission; values update each second; unplug -> disconnected; replug -> reconnects; debug log > Copy).
