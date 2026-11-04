@@ -19,11 +19,24 @@ logs its data, and shows it later. Nothing is decided yet beyond that: plan with
 - App decisions and APK test results: `docs/notes.md` (dated).
 
 ## Next session (start here)
-Build the plan from Task 1. Not started yet, no code exists. Before any code, ask the user two open questions:
-1. Execution: **Native** (build here, one whole-branch review at the end; recommended in the plan handoff) or
-   **Subagent-driven** (fresh agent + reviewer per task)?
-2. Commits: commit after each task? (`android-app/` is still untracked in the private repo.)
-Then follow the plan's steps; at each APK step send the APK and stop until the user reports.
+Executing `docs/plans/2026-11-04-rad-pro-link.md` **natively, inline** (user chose; commit after each task = yes).
+Progress: `docs/progress-ledger.md` (Tasks 1-3 done, rulings listed there). Tasks 1-2 accepted by user logs
+(APK 1, 1.0.0+4). **Task 3 built and sent as APK 2 = 1.0.0+5 (arm64), awaiting the user's test report**
+(checklist in `docs/notes.md`, 2026-11-04 "APK 2"). Next: read the user's log, log the result in `docs/notes.md`,
+fix what it shows, then Task 4 (stats, history, chart, CSV; APK 3 = +6 or higher), then 5, 6.
+Git: `android-app/` is committed in the private repo (last commit `43337a1`).
+
+Hard-won facts (details in `docs/notes.md`):
+- Test phone: Samsung test phone (arm64). Send only `app-arm64-v8a-release.apk`.
+- APKs are **release, split per ABI** (debug is 144 MB, upload limit 30 MiB): `docs/dev.md`.
+- CH340 quirk: a reply whose length is a multiple of 32 bytes (GET deviceId = 64) is held by Android until the
+  next short reply. `RadProClient` sends a "kick" (`GET devicePower`) after 500 ms of silence. Do not remove it.
+- `usb_serial` is a patched local copy in `third_party/usb_serial` (AGP 9 needs it).
+- Tool quirks: in Bash heredocs, backslash escapes (`
+`) get mangled: write Dart with byte values
+  (`[13, 10]`) or use the Write tool; `python -` with CRLF files: normalise before matching.
+- The skill scripts (`task-start`, `task-done`) write outside `android-app/`: not used (rule 5).
+- `docs/progress-ledger.md` replaces them: append one line per task there.
 
 ## Build & test
 Commands, APK procedure and version-bump rule: `docs/dev.md`.
