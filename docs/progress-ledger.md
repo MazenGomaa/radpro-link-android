@@ -26,3 +26,7 @@ Task 5 Ruling: a downloaded session whose key (UID + first record time) already 
 Task 5 Ruling: Cancel discards the reply when it ends (the unit cannot be stopped mid-send); RadProClient.request got an onProgress byte counter for the progress line - cost if wrong: Cancel waits for the unit to finish.
 Task 5 Ruling: unknown UID (deviceId read failed) imports with device_uid NULL, matched as NULL for dedupe; logged as DLOG - cost if wrong: re-import after the UID is known duplicates those sessions.
 Task 5: complete (flutter test -> 71/71 pass, flutter analyze clean)
+Task 6 Ruling: firmware stores whole-hour zones only (rtc.c setDeviceTimeZone: (int)(value + 12)); SET deviceTimeZone keeps the plan's format, the cached zone and the UI use unitTimeZoneHours() and a non-whole-hour phone offset gets a confirm dialog explaining it - cost if wrong: none for whole-hour zones.
+Task 6 Ruling: controls throw StateError when disconnected and are disabled while a datalog download runs; tube-time dialog is pre-filled from GET tubeTime, pulse-count dialog from the last live reading - cost if wrong: none.
+Task 6: complete (flutter test -> 80/80 pass, flutter analyze clean)
+Final review: self-review (no subagent spawned: tool policy says spawn only when the user asks). Fixed: chart maxY when all rates are 0. Minor (deferred): CSV column phone_time_iso holds unit time for imported (device) sessions.

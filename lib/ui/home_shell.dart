@@ -5,6 +5,7 @@ import '../datalog/datalog_importer.dart';
 import '../debug/debug_log_screen.dart';
 import '../device/device_service.dart';
 import '../logging/log_recorder.dart';
+import 'controls_screen.dart';
 import 'history_screen.dart';
 import 'live_screen.dart';
 
@@ -52,6 +53,7 @@ class _HomeShellState extends State<HomeShell> {
         device: widget.device,
         importer: _importer,
       ),
+      ControlsScreen(device: widget.device, importer: _importer),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -76,6 +78,7 @@ class _HomeShellState extends State<HomeShell> {
             label: 'Live',
           ),
           NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+          NavigationDestination(icon: Icon(Icons.tune), label: 'Controls'),
         ],
       ),
     );

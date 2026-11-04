@@ -171,6 +171,68 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
     _setState(ConnState.disconnected);
   }
 
+  // ---- Controls. Each returns true on OK, false on ERROR, throws on
+  // timeout/closed. Argument and connection checks throw synchronously.
+
+  RadProClient _requireClient() {
+    final c = _client;
+    if (_state != ConnState.connected || c == null) {
+      throw StateError('Unit not connected');
+    }
+    return c;
+  }
+
+  Future<bool> _set(RadProClient c, String command) async {
+    final r = await c.request(command);
+    debugLog.add('CTRL', '$command -> ${r.ok ? 'OK' : 'ERROR'}');
+    return r.ok;
+  }
+
+  /// `SET deviceTime <unix s>` then `SET deviceTimeZone <hours>`.
+  Future<bool> syncTime(DateTime now, Duration offset) {
+    final c = _requireClient();
+    return () async {
+      if (!await _set(c, 'SET deviceTime ${now.millisecondsSinceEpoch ~/ 1000}')) return false;
+      if (!await _set(c, 'SET deviceTimeZone ${formatTimeZone(offset)}')) return false;
+      _timeZone = unitTimeZoneHours(offset).toDouble();
+      notifyListeners();
+      return true;
+    }();
+  }
+
+  Future<bool> setPower(bool on) {
+    final c = _requireClient();
+    return () async {
+      final ok = await _set(c, 'SET devicePower ${on ? 1 : 0}');
+      if (ok) {
+        _poweredOn = on;
+        notifyListeners();
+      }
+      return ok;
+    }();
+  }
+
+  Future<bool> eraseDatalog() => _set(_requireClient(), 'RESET datalog');
+
+  static void _checkUInt32(int v, String name) {
+    if (v < 0 || v > 0xFFFFFFFF) {
+      throw ArgumentError.value(v, name, 'must be 0...4294967295');
+    }
+  }
+
+  Future<bool> setTubeTime(int seconds) {
+    _checkUInt32(seconds, 'seconds');
+    return _set(_requireClient(), 'SET tubeTime $seconds');
+  }
+
+  Future<bool> setTubePulseCount(int count) {
+    _checkUInt32(count, 'count');
+    return _set(_requireClient(), 'SET tubePulseCount $count');
+  }
+
+  /// Reads `GET tubeTime` (seconds), for the controls dialog default.
+  Future<int> readTubeTime() async => parseUInt32(await _get(_requireClient(), 'tubeTime'));
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -178,5 +240,16 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
     super.dispose();
   }
 }
+
+/// Offset in hours with up to 2 decimals, at least one (`2.0`, `5.5`, `5.75`, `-3.5`).
+String formatTimeZone(Duration offset) {
+  var s = (offset.inMinutes / 60).toStringAsFixed(2);
+  s = s.replaceFirst(RegExp(r'0$'), '');
+  return s == '-0.0' ? '0.0' : s;
+}
+
+/// The zone the unit will actually store: the firmware keeps whole hours
+/// only, as `(int)(value + 12) - 12` (rtc.c `setDeviceTimeZone`).
+int unitTimeZoneHours(Duration offset) => (offset.inMinutes / 60 + 12).floor() - 12;
 
 class _Closed implements Exception {}

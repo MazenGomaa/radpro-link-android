@@ -119,6 +119,8 @@ class _SessionScreenState extends State<SessionScreen> {
     final sens = _sens;
     final spots = [for (final x in pts) FlSpot(x.tMs.toDouble(), x.cpm)];
     final minX = spots.first.x, maxX = spots.last.x;
+    final peak = spots.map((e) => e.y).reduce((a, b) => a > b ? a : b);
+    final maxY = peak > 0 ? peak * 1.1 : 1.0; // all-zero session: keep a range
     final xInterval = ((maxX - minX) / 4).clamp(1000.0, double.infinity);
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
@@ -136,6 +138,7 @@ class _SessionScreenState extends State<SessionScreen> {
                 minX: minX,
                 maxX: maxX,
                 minY: 0,
+                maxY: maxY,
                 lineBarsData: [
                   LineChartBarData(
                     spots: spots,
