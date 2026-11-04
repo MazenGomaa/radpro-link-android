@@ -1,36 +1,32 @@
 import 'package:flutter/material.dart';
 
+import '../datalog/datalog_importer.dart';
 import '../device/device_service.dart';
 import '../logging/log_recorder.dart';
 import '../model/models.dart';
+import 'dose_unit_dialog.dart';
 
 class LiveScreen extends StatelessWidget {
-  const LiveScreen({super.key, required this.device, required this.recorder});
+  const LiveScreen({
+    super.key,
+    required this.device,
+    required this.recorder,
+    required this.importer,
+  });
 
   final DeviceService device;
   final LogRecorder recorder;
+  final DatalogImporter importer;
 
   Future<void> _start(BuildContext context) async {
-    final unit = await showDialog<DoseUnit>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Dose unit for this log'),
-        children: [
-          for (final u in DoseUnit.values)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(ctx).pop(u),
-              child: Text(u == DoseUnit.cpm ? 'cpm only' : u.label),
-            ),
-        ],
-      ),
-    );
+    final unit = await pickDoseUnit(context, 'Dose unit for this log');
     if (unit != null) await recorder.start(unit);
   }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([device, recorder]),
+      listenable: Listenable.merge([device, recorder, importer]),
       builder: (context, _) {
         final r = device.latest;
         final connected = device.state == ConnState.connected;
@@ -45,6 +41,16 @@ class LiveScreen extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           children: [
             Text('State: ${device.state.name}', style: text.titleMedium),
+            if (importer.busy)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    'Downloading from unit (${importer.bytesReceived} bytes)'
+                    '${recorder.recording ? '\nLive logging is paused during the download.' : ''}',
+                  ),
+                ),
+              ),
             if (device.info != null)
               Text(
                 '${device.info!.hardware} · ${device.info!.software}'

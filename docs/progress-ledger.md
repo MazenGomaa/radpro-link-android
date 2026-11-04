@@ -21,3 +21,8 @@ Task 4 Ruling: chart draws rate_cpm (or rateBetween when missing), bucket-mean d
 Task 4 Ruling: SessionStats.duration = (ended_at or last reading) - started_at; avgCpm uses only valid (non-reset) intervals; maxCpm per reading = rate_cpm ?? rateBetween - cost if wrong: none (tested).
 Task 4 Ruling: no Controls tab until Task 6 (bottom nav Live/History now) - cost if wrong: none.
 Task 4: complete (flutter test -> 56/56 pass, flutter analyze clean)
+Task 5 Ruling: import asks for the dose unit (same picker as Start log) - the plan stores a unit per session but gives no rule for imported ones; downloadAndImport(unit:) added - cost if wrong: one dialog to remove.
+Task 5 Ruling: a downloaded session whose key (UID + first record time) already exists gets only its new records appended (ended_at moved), instead of being skipped - the unit may still be logging into it between imports - cost if wrong: none (tested).
+Task 5 Ruling: Cancel discards the reply when it ends (the unit cannot be stopped mid-send); RadProClient.request got an onProgress byte counter for the progress line - cost if wrong: Cancel waits for the unit to finish.
+Task 5 Ruling: unknown UID (deviceId read failed) imports with device_uid NULL, matched as NULL for dedupe; logged as DLOG - cost if wrong: re-import after the UID is known duplicates those sessions.
+Task 5: complete (flutter test -> 71/71 pass, flutter analyze clean)

@@ -1,0 +1,154 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:radprolink/data/app_database.dart';
+import 'package:radprolink/datalog/datalog_importer.dart';
+import 'package:radprolink/device/device_service.dart';
+import 'package:radprolink/model/models.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../fakes/fake_transport.dart';
+
+const uid = '0123456789abcdef01234567';
+const twoSessions =
+    'OK time,tubePulseCount'
+    ';;1762257600,100;1762257660,250;1762257720,400'
+    ';;1762300000,0;1762300060,60';
+
+String? unit(String req, String datalog) {
+  if (req == 'GET deviceId') {
+    return 'OK UNI-T UT334A;Rad Pro 3.1.2test2/en;$uid';
+  }
+  if (req.startsWith('GET datalog')) return datalog;
+  return healthyUnit(req);
+}
+
+void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  late AppDatabase db;
+  late DeviceService dev;
+  late FakeTransport t;
+  var datalog = twoSessions;
+
+  setUp(() async {
+    datalog = twoSessions;
+    db = await AppDatabase.open(path: inMemoryDatabasePath);
+    t = FakeTransport(handler: (r) => unit(r, datalog));
+    dev = DeviceService(
+      opener: () async => t,
+      pollInterval: const Duration(hours: 1),
+    );
+    await dev.connect();
+    expect(dev.state, ConnState.connected);
+  });
+
+  tearDown(() async {
+    await dev.disconnect();
+    await db.close();
+  });
+
+  test('imports 2 sessions, rates filled, source device', () async {
+    final progress = <int>[];
+    final res = await DatalogImporter(
+      dev,
+      db,
+    ).downloadAndImport(unit: DoseUnit.uGyh, onProgress: progress.add);
+    expect(t.sent.last, 'GET datalog');
+    expect(
+      [res.sessionsAdded, res.recordsAdded, res.recordsSkipped],
+      [2, 5, 0],
+    );
+    expect(progress, isNotEmpty);
+    expect(progress.last, twoSessions.length + 2);
+
+    final sessions = (await db.sessions()).reversed.toList(); // oldest first
+    expect(sessions.length, 2);
+    final a = sessions[0];
+    expect(a.source, 'device');
+    expect(a.deviceUid, uid);
+    expect(a.doseUnit, DoseUnit.uGyh);
+    expect(a.sensitivity, closeTo(153.8, 1e-9));
+    expect(a.startedAt, 1762257600000);
+    expect(a.endedAt, 1762257720000);
+    expect(a.clockSuspect, isFalse);
+    final ra = await db.readings(a.id!);
+    expect(ra.map((r) => r.deviceTime), [1762257600, 1762257660, 1762257720]);
+    expect(ra.map((r) => r.tMs), [1762257600000, 1762257660000, 1762257720000]);
+    expect(ra.map((r) => r.rateCpm), [null, 150.0, 150.0]);
+    expect((await db.readings(sessions[1].id!)).map((r) => r.rateCpm), [
+      null,
+      60.0,
+    ]);
+  });
+
+  test('second import of same log adds nothing', () async {
+    final imp = DatalogImporter(dev, db);
+    await imp.downloadAndImport(unit: DoseUnit.uSvh);
+    final res = await imp.downloadAndImport(unit: DoseUnit.uSvh);
+    expect(
+      [res.sessionsAdded, res.recordsAdded, res.recordsSkipped],
+      [0, 0, 5],
+    );
+    expect((await db.sessions()).length, 2);
+  });
+
+  test(
+    'a session that grew since the last import gets the new records appended',
+    () async {
+      final imp = DatalogImporter(dev, db);
+      await imp.downloadAndImport(unit: DoseUnit.uSvh);
+      datalog = '$twoSessions;1762300120,180';
+      final res = await imp.downloadAndImport(unit: DoseUnit.uSvh);
+      expect(
+        [res.sessionsAdded, res.recordsAdded, res.recordsSkipped],
+        [0, 1, 5],
+      );
+      final newest = (await db.sessions()).first;
+      expect(newest.endedAt, 1762300120000);
+      expect((await db.readings(newest.id!)).map((r) => r.rateCpm), [
+        null,
+        60.0,
+        120.0,
+      ]);
+    },
+  );
+
+  test('unplug during download -> throws, database unchanged', () async {
+    t.handler = (r) => r.startsWith('GET datalog') ? null : unit(r, datalog);
+    final f = DatalogImporter(dev, db).downloadAndImport(unit: DoseUnit.uSvh);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    t.emit(latin1.encode('OK time,tubePulseCount;;1762257600,100;17622'));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    t.unplug();
+    await expectLater(f, throwsA(anything));
+    expect(await db.sessions(), isEmpty);
+  });
+
+  test('ERROR reply -> throws, nothing written', () async {
+    datalog = 'ERROR';
+    await expectLater(
+      DatalogImporter(dev, db).downloadAndImport(unit: DoseUnit.uSvh),
+      throwsA(anything),
+    );
+    expect(await db.sessions(), isEmpty);
+  });
+
+  test('session starting 1970 -> clock_suspect', () async {
+    datalog = 'OK time,tubePulseCount;;10,0;70,30';
+    await DatalogImporter(dev, db).downloadAndImport(unit: DoseUnit.uSvh);
+    expect((await db.sessions()).single.clockSuspect, isTrue);
+  });
+
+  test('busy flag while downloading', () async {
+    final imp = DatalogImporter(dev, db);
+    final states = <bool>[];
+    imp.addListener(() => states.add(imp.busy));
+    await imp.downloadAndImport(unit: DoseUnit.uSvh);
+    expect(states.first, isTrue);
+    expect(imp.busy, isFalse);
+  });
+}

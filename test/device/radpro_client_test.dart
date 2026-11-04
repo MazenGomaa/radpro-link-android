@@ -150,4 +150,24 @@ void main() {
     expect(t.sent, ['GET a']);
     c.dispose();
   });
+
+  test('onProgress reports bytes received for that request only', () {
+    fakeAsync((async) {
+      final t = FakeTransport();
+      final c = RadProClient(t);
+      final progress = <int>[];
+      c.request('GET datalog', onProgress: progress.add);
+      async.flushMicrotasks();
+      t.emit(latin1.encode('OK time,'));
+      async.flushMicrotasks();
+      t.emit(latin1.encode('tubePulseCount\r\n'));
+      async.flushMicrotasks();
+      expect(progress, [8, 24]);
+      t.handler = (_) => 'OK 1';
+      c.request('GET devicePower');
+      async.flushMicrotasks();
+      expect(progress, [8, 24]);
+      c.dispose();
+    });
+  });
 }

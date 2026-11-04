@@ -76,5 +76,48 @@ UPDATE sessions SET ended_at = COALESCE(
   started_at)
 WHERE ended_at IS NULL''');
 
+  /// Sessions imported from the unit with this UID (null matches null).
+  Future<List<Session>> deviceSessions(String? uid) async {
+    final rows = await _db.query('sessions',
+        where: uid == null ? "source = 'device' AND device_uid IS NULL" : "source = 'device' AND device_uid = ?",
+        whereArgs: uid == null ? null : [uid]);
+    return rows.map(Session.fromMap).toList();
+  }
+
+  /// Every stored device_time of the unit's imported sessions with this UID.
+  Future<Set<int>> deviceTimes(String? uid) async {
+    final rows = await _db.rawQuery('''
+SELECT r.device_time AS t FROM readings r JOIN sessions s ON s.id = r.session_id
+WHERE s.source = 'device' AND r.device_time IS NOT NULL AND ${uid == null ? 's.device_uid IS NULL' : 's.device_uid = ?'}''',
+        uid == null ? null : [uid]);
+    return {for (final r in rows) r['t'] as int};
+  }
+
+  /// Writes a datalog import in one transaction: new sessions with their
+  /// readings, and readings appended to existing sessions (whose ended_at is
+  /// moved). The readings' sessionId is ignored and set here.
+  Future<void> writeImport({
+    required List<(Session, List<Reading>)> newSessions,
+    required List<(int sessionId, int endedAtMs, List<Reading>)> appends,
+  }) =>
+      _db.transaction((txn) async {
+        Future<void> put(int id, List<Reading> rs) async {
+          final b = txn.batch();
+          for (final r in rs) {
+            b.insert('readings', {...r.toMap()..remove('id'), 'session_id': id});
+          }
+          await b.commit(noResult: true);
+        }
+
+        for (final (s, rs) in newSessions) {
+          final id = await txn.insert('sessions', s.toMap()..remove('id'));
+          await put(id, rs);
+        }
+        for (final (id, end, rs) in appends) {
+          await put(id, rs);
+          await txn.update('sessions', {'ended_at': end}, where: 'id = ?', whereArgs: [id]);
+        }
+      });
+
   Future<void> close() => _db.close();
 }

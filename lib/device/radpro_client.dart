@@ -21,8 +21,10 @@ class RadProClosed implements Exception {
 }
 
 class _Pending {
-  _Pending(this.command);
+  _Pending(this.command, this.onProgress);
   final String command;
+  final void Function(int received)? onProgress;
+  int received = 0;
   final Completer<RadProReply> completer = Completer<RadProReply>();
 }
 
@@ -83,9 +85,11 @@ class RadProClient {
   /// Completes when the link is gone (unplug or dispose).
   Future<void> get closed => _closed.future;
 
-  Future<RadProReply> request(String command) {
+  /// [onProgress] gets the running byte count received while this request is
+  /// in flight (for long replies such as GET datalog).
+  Future<RadProReply> request(String command, {void Function(int received)? onProgress}) {
     if (_isClosed) return Future.error(RadProClosed());
-    final p = _Pending(command);
+    final p = _Pending(command, onProgress);
     _queue.add(p);
     _pump();
     return p.completer.future;
@@ -178,9 +182,15 @@ class RadProClient {
   }
 
   void _onBytes(Uint8List bytes) {
-    if (_inFlight != null) {
+    final inFlight = _inFlight;
+    if (inFlight != null) {
       _restartTimer();
       _restartKickTimer();
+      final onProgress = inFlight.onProgress;
+      if (onProgress != null) {
+        inFlight.received += bytes.length;
+        onProgress(inFlight.received);
+      }
     }
     // Diagnostics: log chunks that do not end a line, and chunks that continue one.
     if (bytes.isNotEmpty && (bytes.last != 10 || _framer.hasPartial)) {

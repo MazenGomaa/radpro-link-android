@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_database.dart';
+import '../datalog/datalog_importer.dart';
 import '../debug/debug_log_screen.dart';
 import '../device/device_service.dart';
 import '../logging/log_recorder.dart';
@@ -26,12 +27,31 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+  late final DatalogImporter _importer = DatalogImporter(
+    widget.device,
+    widget.db,
+  );
+
+  @override
+  void dispose() {
+    _importer.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      LiveScreen(device: widget.device, recorder: widget.recorder),
-      HistoryScreen(db: widget.db, recorder: widget.recorder),
+      LiveScreen(
+        device: widget.device,
+        recorder: widget.recorder,
+        importer: _importer,
+      ),
+      HistoryScreen(
+        db: widget.db,
+        recorder: widget.recorder,
+        device: widget.device,
+        importer: _importer,
+      ),
     ];
     return Scaffold(
       appBar: AppBar(
