@@ -15,3 +15,9 @@ Task 3 Ruling: LogRecorder takes a `ReadingSource` interface (DeviceService impl
 Task 3 Ruling: no unique index on readings(session_id, device_time) — phone sessions store the unit clock raw and two polls can land in the same device second, which would reject a reading; Task 5's importer dedupes by checking existing device_time values for that session — cost if wrong: import slightly slower.
 Task 3: complete (flutter test -> 37/37 pass, flutter analyze clean; sqflite_common_ffi runs on this Windows PC). APK 2 = 1.0.0+5 sent (arm64), awaiting user test report.
 SESSION END 2026-11-04: Tasks 1-3 done and committed (43337a1); APK 2 (1.0.0+5) sent, awaiting user report. Resume at: read the APK 2 log, then Task 4.
+Ruling (2026-11-04, user: "start next tasks, then we start unit tests"): Tasks 4-6 implemented back to back without the per-task APK stops; one combined test APK at the end (APK 2 report still pending, covered by that APK too) - cost if wrong: a bug found on the phone may span several tasks.
+Task 4 Ruling: CSV phone_time_iso is UTC ISO 8601 with Z (unambiguous; device_time stays raw unix s); numbers trimmed to <= 6 decimals - cost if wrong: change one line if local time is wanted.
+Task 4 Ruling: chart draws rate_cpm (or rateBetween when missing), bucket-mean downsampled to 2000 points (chartRates, tested); dose rate is the right axis of the same line since it is cpm / sensitivity - cost if wrong: zoomed-in detail of long sessions is averaged.
+Task 4 Ruling: SessionStats.duration = (ended_at or last reading) - started_at; avgCpm uses only valid (non-reset) intervals; maxCpm per reading = rate_cpm ?? rateBetween - cost if wrong: none (tested).
+Task 4 Ruling: no Controls tab until Task 6 (bottom nav Live/History now) - cost if wrong: none.
+Task 4: complete (flutter test -> 56/56 pass, flutter analyze clean)

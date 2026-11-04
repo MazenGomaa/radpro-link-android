@@ -7,7 +7,7 @@ import 'device/device_service.dart';
 import 'device/serial_transport.dart';
 import 'logging/foreground_service.dart';
 import 'logging/log_recorder.dart';
-import 'ui/live_screen.dart';
+import 'ui/home_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,15 +29,21 @@ Future<void> main() async {
     }
   });
 
-  runApp(RadProLinkApp(device: device, recorder: recorder));
+  runApp(RadProLinkApp(device: device, recorder: recorder, db: db));
   device.connect(); // device may already be attached at launch
 }
 
 class RadProLinkApp extends StatelessWidget {
-  const RadProLinkApp({super.key, required this.device, required this.recorder});
+  const RadProLinkApp({
+    super.key,
+    required this.device,
+    required this.recorder,
+    required this.db,
+  });
 
   final DeviceService device;
   final LogRecorder recorder;
+  final AppDatabase db;
 
   @override
   Widget build(BuildContext context) {
@@ -45,10 +51,11 @@ class RadProLinkApp extends StatelessWidget {
       title: 'Rad Pro Link',
       theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
       darkTheme: ThemeData(
-          colorSchemeSeed: Colors.teal,
-          brightness: Brightness.dark,
-          useMaterial3: true),
-      home: LiveScreen(device: device, recorder: recorder),
+        colorSchemeSeed: Colors.teal,
+        brightness: Brightness.dark,
+        useMaterial3: true,
+      ),
+      home: HomeShell(device: device, recorder: recorder, db: db),
     );
   }
 }
