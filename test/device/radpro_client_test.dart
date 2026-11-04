@@ -64,7 +64,7 @@ void main() {
       }
       expect(got, isNull);
       t.emit([13, 10]);
-      async.flushMicrotasks();
+      async.elapse(const Duration(milliseconds: 200)); // kick-collect window
       expect(got, 'abcdefghij');
     });
   });
@@ -97,11 +97,57 @@ void main() {
       async.elapse(const Duration(milliseconds: 3200));
       expect(errA, isA<RadProTimeout>());
       t.emit([...latin1.encode('OK late-a'), 13, 10]);
-      async.elapse(const Duration(milliseconds: 1300)); // t = 4.5 s
-      expect(t.sent, ['GET a', 'GET b']);
+      async.elapse(const Duration(milliseconds: 1100)); // t = 4.3 s
+      expect(t.sent, ['GET a', 'GET devicePower', 'GET b']);
       t.emit([...latin1.encode('OK b'), 13, 10]);
       async.flushMicrotasks();
       expect(gotB, 'b');
     });
+  });
+
+  test('reply that is an exact multiple of 32 bytes is flushed by a kick', () {
+    fakeAsync((async) {
+      final id = 'x' * 59; // 'OK ' + 59 + CRLF = 64 bytes
+      final t = FakeTransport(
+          holdFullPackets: true,
+          handler: (r) => r == 'GET deviceId'
+              ? 'OK $id'
+              : r == 'GET devicePower'
+                  ? 'OK 1'
+                  : r == 'GET a'
+                      ? 'OK 5'
+                      : 'ERROR');
+      final c = RadProClient(t);
+      String? gotId;
+      String? gotA;
+      c.request('GET deviceId').then((r) { gotId = r.value; });
+      c.request('GET a').then((r) { gotA = r.value; });
+      async.elapse(const Duration(seconds: 2));
+      expect(gotId, id);
+      expect(gotA, '5');
+      expect(t.sent, ['GET deviceId', 'GET devicePower', 'GET a']);
+    });
+  });
+
+  test('silent device: the kick reply alone is not taken as the answer', () {
+    fakeAsync((async) {
+      final t = FakeTransport(handler: (r) => r == 'GET devicePower' ? 'OK 1' : null);
+      final c = RadProClient(t);
+      Object? err;
+      String? got;
+      c.request('GET a').then((r) { got = r.value; }, onError: (e) { err = e; });
+      async.elapse(const Duration(seconds: 2));
+      expect(got, isNull);
+      expect(err, isA<RadProTimeout>());
+    });
+  });
+
+  test('no kick when the reply arrives promptly', () async {
+    final t = FakeTransport(handler: (_) => 'OK 1');
+    final c = RadProClient(t);
+    await c.request('GET a');
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    expect(t.sent, ['GET a']);
+    c.dispose();
   });
 }

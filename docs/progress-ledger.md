@@ -9,3 +9,4 @@ Task 2: complete (flutter test → 20/20 pass, flutter analyze clean; APK 1 1.0.
 Ruling: debug APK too large to send (144 MB > 30 MiB) — APKs are release split-per-ABI (debug-signed), per user's pointer to RFwalker — cost if wrong: release build lacks debug-mode asserts; in-app debug log unaffected.
 Task 2 (follow-up): late-reply settle + initial-read retry + Save log button; 23/23 tests; 1.0.0+2 sent (arm64), awaiting report
 Task 2 (follow-up 2): deviceId last/no retry + RX-PART diagnostics; 25/25 tests; 1.0.0+3 sent (arm64), awaiting log
+Task 2 (follow-up 3): CH340 full-packet quirk -> kick after 500 ms silence; 28/28 tests; 1.0.0+4 sent (arm64), awaiting log

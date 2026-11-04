@@ -7,7 +7,10 @@ import 'package:radprolink/device/serial_transport.dart';
 /// Scriptable transport: [handler] maps a request line to a reply line
 /// (without CRLF), or null to stay silent.
 class FakeTransport implements SerialTransport {
-  FakeTransport({this.handler});
+  FakeTransport({this.handler, this.holdFullPackets = false});
+
+  final bool holdFullPackets;
+  final List<int> _held = [];
 
   String? Function(String request)? handler;
   final List<String> sent = [];
@@ -24,7 +27,17 @@ class FakeTransport implements SerialTransport {
     sent.add(req);
     final reply = handler?.call(req);
     if (reply != null) {
-      scheduleMicrotask(() => emit(latin1.encode('$reply\r\n')));
+      final bytes = [...latin1.encode(reply), 13, 10];
+      scheduleMicrotask(() {
+        if (holdFullPackets && bytes.length % 32 == 0) {
+          // CH340 quirk: a reply ending on a full 32-byte packet is not delivered
+          // until more data follows.
+          _held.addAll(bytes);
+          return;
+        }
+        emit([..._held, ...bytes]);
+        _held.clear();
+      });
     }
   }
 

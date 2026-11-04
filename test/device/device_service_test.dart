@@ -70,11 +70,15 @@ void main() {
 
   test('poll skipped while client busy', () {
     fakeAsync((async) {
+      var quiet = false;
       final t = FakeTransport(
-          handler: (r) => r == 'GET tubeRate' ? null : healthyUnit(r));
+          handler: (r) => quiet && (r == 'GET tubeRate' || r == 'GET devicePower')
+              ? null
+              : healthyUnit(r));
       final s = DeviceService(opener: () async => t);
       s.connect();
       async.flushMicrotasks();
+      quiet = true; // silent from now on, including the kick
       async.elapse(const Duration(milliseconds: 2500));
       expect(t.sent.where((r) => r == 'GET tubeRate').length, 1);
       s.disconnect();

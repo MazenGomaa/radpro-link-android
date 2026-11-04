@@ -31,7 +31,10 @@ class _Pending {
 class RadProClient {
   RadProClient(this._transport,
       {this.inactivityTimeout = const Duration(seconds: 3),
-      this.settleAfterTimeout = const Duration(seconds: 1)}) {
+      this.settleAfterTimeout = const Duration(seconds: 1),
+      this.kickAfter = const Duration(milliseconds: 500),
+      this.kickCommand = 'GET devicePower',
+      this.kickCollect = const Duration(milliseconds: 100)}) {
     _inputSub = _transport.input.listen(_onBytes, onDone: _onDone, onError: (Object e) {
       debugLog.add('ERR', 'input error: $e');
       _onDone();
@@ -46,6 +49,20 @@ class RadProClient {
   /// arriving meanwhile is dropped: replies carry no request id, so a late
   /// reply would otherwise be matched to the next request.
   final Duration settleAfterTimeout;
+
+  /// CH340 quirk: the chip sends no zero-length packet, so a reply whose length
+  /// is an exact multiple of the 32-byte packet size (GET deviceId is 64 bytes;
+  /// about 1 in 32 datalog downloads) is held back by Android until the unit
+  /// sends something else. After [kickAfter] of silence we send [kickCommand]
+  /// (a cheap query with a short reply) to flush it. Lines then arrive as
+  /// [real reply, kick reply]; a lone line is only the kick reply (the original
+  /// was lost) and fails the request.
+  final Duration kickAfter;
+  final String kickCommand;
+  final Duration kickCollect;
+
+  /// What a lone line must look like to be taken as the kick's own reply.
+  static const Set<String> _kickReplies = {'OK 0', 'OK 1'};
   final LineFramer _framer = LineFramer();
   final Queue<_Pending> _queue = Queue<_Pending>();
   final Completer<void> _closed = Completer<void>();
@@ -56,6 +73,10 @@ class RadProClient {
   bool _isClosed = false;
   bool _settling = false;
   Timer? _settleTimer;
+  Timer? _kickTimer;
+  Timer? _collectTimer;
+  bool _kicked = false;
+  final List<String> _kickLines = [];
 
   bool get busy => _inFlight != null || _queue.isNotEmpty;
 
@@ -76,6 +97,9 @@ class RadProClient {
     _inFlight = p;
     debugLog.add('TX', p.command);
     _restartTimer();
+    _kicked = false;
+    _kickLines.clear();
+    _restartKickTimer();
     _transport.write(Uint8List.fromList(latin1.encode('${p.command}\r\n'))).catchError((Object e) {
       debugLog.add('ERR', 'write failed: $e');
       _failAll(RadProClosed());
@@ -87,10 +111,63 @@ class RadProClient {
     _timer = Timer(inactivityTimeout, _onTimeout);
   }
 
+  void _restartKickTimer() {
+    _kickTimer?.cancel();
+    if (_kicked || _inFlight == null) return;
+    _kickTimer = Timer(kickAfter, _sendKick);
+  }
+
+  void _sendKick() {
+    final p = _inFlight;
+    if (p == null || _kicked || _isClosed) return;
+    _kicked = true;
+    debugLog.add('KICK', 'no reply to "${p.command}" for ${kickAfter.inMilliseconds} ms, sending $kickCommand');
+    _transport.write(Uint8List.fromList([...latin1.encode(kickCommand), 13, 10])).catchError((Object e) {
+      debugLog.add('ERR', 'kick write failed: $e');
+      _failAll(RadProClosed());
+    });
+  }
+
+  void _finishKick() {
+    final p = _inFlight;
+    final lines = List<String>.of(_kickLines);
+    _kickLines.clear();
+    _kicked = false;
+    _kickTimer?.cancel();
+    _collectTimer?.cancel();
+    if (p == null || lines.isEmpty) return;
+    _timer?.cancel();
+    _inFlight = null;
+    if (lines.length == 1 && !_kickReplies.contains(lines.first)) {
+      // The kick was ignored (e.g. unit busy sending); this is the real, slow reply.
+      debugLog.add('RX-KICK', 'single line is not a kick reply, taken as the answer');
+      try {
+        p.completer.complete(parseReply(lines.first));
+      } catch (e) {
+        p.completer.completeError(e);
+      }
+    } else if (lines.length >= 2) {
+      debugLog.add('RX-KICK', 'flushed ${lines.length} lines, kick reply dropped');
+      try {
+        p.completer.complete(parseReply(lines.first));
+      } catch (e) {
+        p.completer.completeError(e);
+      }
+    } else {
+      debugLog.add('ERR', 'only the kick reply came back: no reply to "${p.command}"');
+      p.completer.completeError(RadProTimeout(p.command));
+    }
+    _pump();
+  }
+
   void _onTimeout() {
     final p = _inFlight;
     if (p == null) return;
     _inFlight = null;
+    _kicked = false;
+    _kickLines.clear();
+    _kickTimer?.cancel();
+    _collectTimer?.cancel();
     debugLog.add('ERR', 'timeout waiting for reply to "${p.command}"');
     p.completer.completeError(RadProTimeout(p.command));
     _settling = true;
@@ -101,7 +178,10 @@ class RadProClient {
   }
 
   void _onBytes(Uint8List bytes) {
-    if (_inFlight != null) _restartTimer();
+    if (_inFlight != null) {
+      _restartTimer();
+      _restartKickTimer();
+    }
     // Diagnostics: log chunks that do not end a line, and chunks that continue one.
     if (bytes.isNotEmpty && (bytes.last != 10 || _framer.hasPartial)) {
       final text = String.fromCharCodes(
@@ -122,8 +202,16 @@ class RadProClient {
       debugLog.add('RX-UNSOLICITED', shown);
       return;
     }
+    if (_kicked) {
+      debugLog.add('RX', shown);
+      _kickLines.add(line);
+      _collectTimer?.cancel();
+      _collectTimer = Timer(kickCollect, _finishKick);
+      return;
+    }
     debugLog.add('RX', shown);
     _timer?.cancel();
+    _kickTimer?.cancel();
     _inFlight = null;
     try {
       p.completer.complete(parseReply(line));
@@ -143,6 +231,8 @@ class RadProClient {
     _isClosed = true;
     _timer?.cancel();
     _settleTimer?.cancel();
+    _kickTimer?.cancel();
+    _collectTimer?.cancel();
     final p = _inFlight;
     _inFlight = null;
     p?.completer.completeError(error);
