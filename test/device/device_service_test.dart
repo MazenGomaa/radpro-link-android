@@ -85,7 +85,7 @@ void main() {
     fakeAsync((async) {
       var idCalls = 0;
       final t = FakeTransport(handler: (r) {
-        if (r == 'GET deviceId' && idCalls++ == 0) return null;
+        if (r == 'GET tubeSensitivity' && idCalls++ == 0) return null;
         return healthyUnit(r);
       });
       final s = DeviceService(opener: () async => t);
@@ -93,6 +93,24 @@ void main() {
       async.elapse(const Duration(seconds: 6));
       expect(s.info?.software, 'Rad Pro 3.1.2test2/en');
       expect(s.sensitivity, closeTo(153.8, 1e-9));
+      s.disconnect();
+    });
+  });
+
+  test('stalled GET deviceId (never answers) does not corrupt the other initial reads', () {
+    fakeAsync((async) {
+      final t = FakeTransport(
+          handler: (r) => r == 'GET deviceId' ? null : healthyUnit(r));
+      final s = DeviceService(opener: () async => t);
+      s.connect();
+      async.elapse(const Duration(seconds: 6));
+      expect(s.state, ConnState.connected);
+      expect(s.info, isNull);
+      expect(s.sensitivity, closeTo(153.8, 1e-9));
+      expect(s.tubeType, 'J306');
+      expect(s.poweredOn, isTrue);
+      expect(s.timeZone, 2.0);
+      expect(t.sent.where((r) => r == 'GET deviceId').length, 1);
       s.disconnect();
     });
   });

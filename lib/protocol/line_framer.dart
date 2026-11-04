@@ -11,6 +11,9 @@ class LineFramer {
 
   Stream<String> get lines => _controller.stream;
 
+  /// True while a line has started but its CRLF has not arrived yet.
+  bool get hasPartial => _buf.isNotEmpty || _lastWasCr;
+
   void addBytes(List<int> bytes) {
     for (final b in bytes) {
       if (b == 0x0A && _lastWasCr) {

@@ -39,4 +39,13 @@ void main() {
     expect(out.length, 1);
     expect(out.first.length, line.length);
   });
+
+  test('hasPartial is true between a partial line and its CRLF', () {
+    final f = LineFramer();
+    expect(f.hasPartial, isFalse);
+    f.addBytes('OK UNI-T;'.codeUnits);
+    expect(f.hasPartial, isTrue);
+    f.addBytes([13, 10]);
+    expect(f.hasPartial, isFalse);
+  });
 }

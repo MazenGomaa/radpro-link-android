@@ -84,13 +84,15 @@ class DeviceService extends ChangeNotifier {
   }
 
   Future<void> _initialReads(RadProClient c) async {
-    Future<void> step(String name, void Function(String v) apply) async {
+    Future<void> step(String name, void Function(String v) apply,
+        {bool retry = true}) async {
       if (!identical(_client, c)) return;
       try {
         String v;
         try {
           v = await _get(c, name);
         } on RadProTimeout {
+          if (!retry) rethrow;
           debugLog.add('ERR', 'initial GET $name timed out, retrying once');
           v = await _get(c, name);
         }
@@ -103,11 +105,13 @@ class DeviceService extends ChangeNotifier {
     }
 
     try {
-      await step('deviceId', (v) => _info = parseDeviceId(v));
       await step('tubeSensitivity', (v) => _sensitivity = parseDecimal(v));
       await step('tubeType', (v) => _tubeType = v);
       await step('devicePower', (v) => _poweredOn = parseUInt32(v) != 0);
       await step('deviceTimeZone', (v) => _timeZone = parseDecimal(v));
+      // Last, and never retried: the unit's two-part reply to GET deviceId has been seen to stall until a
+      // later write, which would shift every reply after it (see docs/notes.md 2026-11-04).
+      await step('deviceId', (v) => _info = parseDeviceId(v), retry: false);
     } on _Closed {
       // link vanished; closed future triggers disconnect()
     }

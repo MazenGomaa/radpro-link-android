@@ -102,6 +102,12 @@ class RadProClient {
 
   void _onBytes(Uint8List bytes) {
     if (_inFlight != null) _restartTimer();
+    // Diagnostics: log chunks that do not end a line, and chunks that continue one.
+    if (bytes.isNotEmpty && (bytes.last != 10 || _framer.hasPartial)) {
+      final text = String.fromCharCodes(
+          bytes.map((b) => (b < 0x20 || b > 0x7E) ? 0x2E : b).take(80));
+      debugLog.add('RX-PART', '${bytes.length} bytes: $text');
+    }
     _framer.addBytes(bytes);
   }
 
