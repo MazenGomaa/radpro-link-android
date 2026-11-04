@@ -32,3 +32,10 @@ class DebugLog extends ChangeNotifier {
 }
 
 final DebugLog debugLog = DebugLog();
+
+/// Default file name when saving the log, e.g. radprolink-log-20261104-204029.txt
+String debugLogFileName(DateTime t) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return 'radprolink-log-${t.year}${two(t.month)}${two(t.day)}-'
+      '${two(t.hour)}${two(t.minute)}${two(t.second)}.txt';
+}

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:radprolink/debug/debug_log.dart';
 
 void main() {
+  fileNameTests();
   test('ring buffer keeps the newest lines', () {
     final l = DebugLog(capacity: 3);
     for (var i = 1; i <= 5; i++) {
@@ -22,5 +23,12 @@ void main() {
     expect(l.exportText().split('\n').length, 2);
     l.clear();
     expect(l.lines, isEmpty);
+  });
+}
+
+void fileNameTests() {
+  test('log file name is timestamped .txt', () {
+    expect(debugLogFileName(DateTime(2026, 11, 4, 20, 40, 29)),
+        'radprolink-log-20261104-204029.txt');
   });
 }

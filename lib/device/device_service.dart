@@ -87,7 +87,14 @@ class DeviceService extends ChangeNotifier {
     Future<void> step(String name, void Function(String v) apply) async {
       if (!identical(_client, c)) return;
       try {
-        apply(await _get(c, name));
+        String v;
+        try {
+          v = await _get(c, name);
+        } on RadProTimeout {
+          debugLog.add('ERR', 'initial GET $name timed out, retrying once');
+          v = await _get(c, name);
+        }
+        apply(v);
       } on RadProClosed {
         rethrowClosed();
       } catch (e) {

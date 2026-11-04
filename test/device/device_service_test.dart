@@ -80,4 +80,20 @@ void main() {
       s.disconnect();
     });
   });
+
+  test('initial read retried once after a timeout', () {
+    fakeAsync((async) {
+      var idCalls = 0;
+      final t = FakeTransport(handler: (r) {
+        if (r == 'GET deviceId' && idCalls++ == 0) return null;
+        return healthyUnit(r);
+      });
+      final s = DeviceService(opener: () async => t);
+      s.connect();
+      async.elapse(const Duration(seconds: 6));
+      expect(s.info?.software, 'Rad Pro 3.1.2test2/en');
+      expect(s.sensitivity, closeTo(153.8, 1e-9));
+      s.disconnect();
+    });
+  });
 }

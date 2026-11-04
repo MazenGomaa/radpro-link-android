@@ -7,3 +7,4 @@ Task 1: complete (flutter test → 9/9 pass, flutter analyze clean)
 Ruling: usb_serial 0.5.2 does not build with AGP 9.1 (jcenter(), AGP 4.1 buildscript) — vendored a patched copy in third_party/usb_serial (only android/build.gradle changed) and used it as a path dependency — cost if wrong: copy must be maintained/replaced if the package is updated.
 Task 2: complete (flutter test → 20/20 pass, flutter analyze clean; APK 1 1.0.0+1 built, awaiting user test report)
 Ruling: debug APK too large to send (144 MB > 30 MiB) — APKs are release split-per-ABI (debug-signed), per user's pointer to RFwalker — cost if wrong: release build lacks debug-mode asserts; in-app debug log unaffected.
+Task 2 (follow-up): late-reply settle + initial-read retry + Save log button; 23/23 tests; 1.0.0+2 sent (arm64), awaiting report

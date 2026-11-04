@@ -30,7 +30,8 @@ class _Pending {
 /// The timeout restarts whenever any byte arrives.
 class RadProClient {
   RadProClient(this._transport,
-      {this.inactivityTimeout = const Duration(seconds: 3)}) {
+      {this.inactivityTimeout = const Duration(seconds: 3),
+      this.settleAfterTimeout = const Duration(seconds: 1)}) {
     _inputSub = _transport.input.listen(_onBytes, onDone: _onDone, onError: (Object e) {
       debugLog.add('ERR', 'input error: $e');
       _onDone();
@@ -40,6 +41,11 @@ class RadProClient {
 
   final SerialTransport _transport;
   final Duration inactivityTimeout;
+
+  /// After a timeout the next request is held back this long and any line
+  /// arriving meanwhile is dropped: replies carry no request id, so a late
+  /// reply would otherwise be matched to the next request.
+  final Duration settleAfterTimeout;
   final LineFramer _framer = LineFramer();
   final Queue<_Pending> _queue = Queue<_Pending>();
   final Completer<void> _closed = Completer<void>();
@@ -48,6 +54,8 @@ class RadProClient {
   _Pending? _inFlight;
   Timer? _timer;
   bool _isClosed = false;
+  bool _settling = false;
+  Timer? _settleTimer;
 
   bool get busy => _inFlight != null || _queue.isNotEmpty;
 
@@ -63,7 +71,7 @@ class RadProClient {
   }
 
   void _pump() {
-    if (_inFlight != null || _queue.isEmpty || _isClosed) return;
+    if (_inFlight != null || _queue.isEmpty || _isClosed || _settling) return;
     final p = _queue.removeFirst();
     _inFlight = p;
     debugLog.add('TX', p.command);
@@ -85,7 +93,11 @@ class RadProClient {
     _inFlight = null;
     debugLog.add('ERR', 'timeout waiting for reply to "${p.command}"');
     p.completer.completeError(RadProTimeout(p.command));
-    _pump();
+    _settling = true;
+    _settleTimer = Timer(settleAfterTimeout, () {
+      _settling = false;
+      _pump();
+    });
   }
 
   void _onBytes(Uint8List bytes) {
@@ -95,6 +107,10 @@ class RadProClient {
 
   void _onLine(String line) {
     final shown = line.length > 200 ? '${line.substring(0, 200)}... (${line.length} chars)' : line;
+    if (_settling) {
+      debugLog.add('RX-LATE', shown);
+      return;
+    }
     final p = _inFlight;
     if (p == null) {
       debugLog.add('RX-UNSOLICITED', shown);
@@ -120,6 +136,7 @@ class RadProClient {
     if (_isClosed) return;
     _isClosed = true;
     _timer?.cancel();
+    _settleTimer?.cancel();
     final p = _inFlight;
     _inFlight = null;
     p?.completer.completeError(error);

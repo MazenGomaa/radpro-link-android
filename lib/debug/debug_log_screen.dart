@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -20,6 +23,26 @@ class DebugLogScreen extends StatelessWidget {
               await Clipboard.setData(ClipboardData(text: debugLog.exportText()));
               messenger.showSnackBar(SnackBar(
                   content: Text('Copied ${debugLog.lines.length} lines')));
+            },
+          ),
+          IconButton(
+            tooltip: 'Save as text file',
+            icon: const Icon(Icons.save_alt),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                final uri = await FilePicker.saveFile(
+                  dialogTitle: 'Save debug log',
+                  fileName: debugLogFileName(DateTime.now()),
+                  mimeType: 'text/plain',
+                  bytes: Uint8List.fromList(utf8.encode(debugLog.exportText())),
+                );
+                messenger.showSnackBar(SnackBar(
+                    content: Text(uri == null ? 'Save cancelled' : 'Saved: $uri')));
+              } catch (e) {
+                debugLog.add('ERR', 'save log failed: $e');
+                messenger.showSnackBar(SnackBar(content: Text('Save failed: $e')));
+              }
             },
           ),
           IconButton(

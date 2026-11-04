@@ -63,7 +63,7 @@ void main() {
         async.elapse(const Duration(seconds: 1));
       }
       expect(got, isNull);
-      t.emit(latin1.encode('\r\n'));
+      t.emit([13, 10]);
       async.flushMicrotasks();
       expect(got, 'abcdefghij');
     });
@@ -83,6 +83,25 @@ void main() {
       c.request('GET b').then((_) {}, onError: (e) { err2 = e; });
       async.flushMicrotasks();
       expect(err2, isA<RadProClosed>());
+    });
+  });
+
+  test('late reply after a timeout is dropped, next request gets its own reply', () {
+    fakeAsync((async) {
+      final t = FakeTransport(); // silent: replies are emitted by hand
+      final c = RadProClient(t);
+      Object? errA;
+      String? gotB;
+      c.request('GET a').then((_) {}, onError: (e) { errA = e; });
+      c.request('GET b').then((r) { gotB = r.value; });
+      async.elapse(const Duration(milliseconds: 3200));
+      expect(errA, isA<RadProTimeout>());
+      t.emit([...latin1.encode('OK late-a'), 13, 10]);
+      async.elapse(const Duration(milliseconds: 1300)); // t = 4.5 s
+      expect(t.sent, ['GET a', 'GET b']);
+      t.emit([...latin1.encode('OK b'), 13, 10]);
+      async.flushMicrotasks();
+      expect(gotB, 'b');
     });
   });
 }
