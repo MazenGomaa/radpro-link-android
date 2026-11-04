@@ -34,7 +34,6 @@ Hard-won facts (details in `docs/notes.md`):
 - `usb_serial` is a patched local copy in `third_party/usb_serial` (AGP 9 needs it).
 - Tool quirks: in Bash heredocs, backslash escapes (carriage return / line feed) get mangled: write Dart with byte
   values `[13, 10]` or use the Write tool; with CRLF files normalise line endings before matching in python.
-  (`[13, 10]`) or use the Write tool; `python -` with CRLF files: normalise before matching.
 - The skill scripts (`task-start`, `task-done`) write outside `android-app/`: not used (rule 5).
 - `docs/progress-ledger.md` replaces them: append one line per task there.
 
