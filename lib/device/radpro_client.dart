@@ -31,16 +31,22 @@ class _Pending {
 /// Serialises requests: one in flight, replies matched in order.
 /// The timeout restarts whenever any byte arrives.
 class RadProClient {
-  RadProClient(this._transport,
-      {this.inactivityTimeout = const Duration(seconds: 3),
-      this.settleAfterTimeout = const Duration(seconds: 1),
-      this.kickAfter = const Duration(milliseconds: 500),
-      this.kickCommand = 'GET devicePower',
-      this.kickCollect = const Duration(milliseconds: 100)}) {
-    _inputSub = _transport.input.listen(_onBytes, onDone: _onDone, onError: (Object e) {
-      debugLog.add('ERR', 'input error: $e');
-      _onDone();
-    });
+  RadProClient(
+    this._transport, {
+    this.inactivityTimeout = const Duration(seconds: 3),
+    this.settleAfterTimeout = const Duration(seconds: 1),
+    this.kickAfter = const Duration(milliseconds: 500),
+    this.kickCommand = 'GET devicePower',
+    this.kickCollect = const Duration(milliseconds: 100),
+  }) {
+    _inputSub = _transport.input.listen(
+      _onBytes,
+      onDone: _onDone,
+      onError: (Object e) {
+        debugLog.add('ERR', 'input error: $e');
+        _onDone();
+      },
+    );
     _lineSub = _framer.lines.listen(_onLine);
   }
 
@@ -59,7 +65,12 @@ class RadProClient {
   /// (a cheap query with a short reply) to flush it. Lines then arrive as
   /// [real reply, kick reply]; a lone line is only the kick reply (the original
   /// was lost) and fails the request.
+  ///
+  /// The kick repeats after every [kickAfter] of silence (up to [maxKicks])
+  /// until a line arrives: the unit ignores a kick while it is still sending a
+  /// long reply (GET datalog), and the stuck tail comes only at the end.
   final Duration kickAfter;
+  static const int maxKicks = 20;
   final String kickCommand;
   final Duration kickCollect;
 
@@ -78,6 +89,8 @@ class RadProClient {
   Timer? _kickTimer;
   Timer? _collectTimer;
   bool _kicked = false;
+  int _kicks = 0;
+  bool _bytesSinceKick = false;
   final List<String> _kickLines = [];
 
   bool get busy => _inFlight != null || _queue.isNotEmpty;
@@ -87,7 +100,10 @@ class RadProClient {
 
   /// [onProgress] gets the running byte count received while this request is
   /// in flight (for long replies such as GET datalog).
-  Future<RadProReply> request(String command, {void Function(int received)? onProgress}) {
+  Future<RadProReply> request(
+    String command, {
+    void Function(int received)? onProgress,
+  }) {
     if (_isClosed) return Future.error(RadProClosed());
     final p = _Pending(command, onProgress);
     _queue.add(p);
@@ -102,12 +118,15 @@ class RadProClient {
     debugLog.add('TX', p.command);
     _restartTimer();
     _kicked = false;
+    _kicks = 0;
     _kickLines.clear();
     _restartKickTimer();
-    _transport.write(Uint8List.fromList(latin1.encode('${p.command}\r\n'))).catchError((Object e) {
-      debugLog.add('ERR', 'write failed: $e');
-      _failAll(RadProClosed());
-    });
+    _transport
+        .write(Uint8List.fromList(latin1.encode('${p.command}\r\n')))
+        .catchError((Object e) {
+          debugLog.add('ERR', 'write failed: $e');
+          _failAll(RadProClosed());
+        });
   }
 
   void _restartTimer() {
@@ -117,48 +136,73 @@ class RadProClient {
 
   void _restartKickTimer() {
     _kickTimer?.cancel();
-    if (_kicked || _inFlight == null) return;
+    // Once a line came after a kick we are collecting, not kicking. A new kick
+    // only after bytes arrived since the last one (the unit is still sending);
+    // a silent unit gets a single kick.
+    final collecting = _kickLines.isNotEmpty;
+    final silentAfterKick = _kicked && !_bytesSinceKick;
+    if (collecting ||
+        silentAfterKick ||
+        _kicks >= maxKicks ||
+        _inFlight == null) {
+      return;
+    }
     _kickTimer = Timer(kickAfter, _sendKick);
   }
 
   void _sendKick() {
     final p = _inFlight;
-    if (p == null || _kicked || _isClosed) return;
+    if (p == null || _kickLines.isNotEmpty || _isClosed) return;
     _kicked = true;
-    debugLog.add('KICK', 'no reply to "${p.command}" for ${kickAfter.inMilliseconds} ms, sending $kickCommand');
-    _transport.write(Uint8List.fromList([...latin1.encode(kickCommand), 13, 10])).catchError((Object e) {
-      debugLog.add('ERR', 'kick write failed: $e');
-      _failAll(RadProClosed());
-    });
+    _kicks++;
+    _bytesSinceKick = false;
+    debugLog.add(
+      'KICK',
+      'no reply to "${p.command}" for ${kickAfter.inMilliseconds} ms, sending $kickCommand (kick $_kicks)',
+    );
+    _transport
+        .write(Uint8List.fromList([...latin1.encode(kickCommand), 13, 10]))
+        .catchError((Object e) {
+          debugLog.add('ERR', 'kick write failed: $e');
+          _failAll(RadProClosed());
+        });
   }
 
   void _finishKick() {
     final p = _inFlight;
     final lines = List<String>.of(_kickLines);
+    final kicks = _kicks;
     _kickLines.clear();
     _kicked = false;
+    _kicks = 0;
     _kickTimer?.cancel();
     _collectTimer?.cancel();
     if (p == null || lines.isEmpty) return;
     _timer?.cancel();
     _inFlight = null;
-    if (lines.length == 1 && !_kickReplies.contains(lines.first)) {
-      // The kick was ignored (e.g. unit busy sending); this is the real, slow reply.
-      debugLog.add('RX-KICK', 'single line is not a kick reply, taken as the answer');
+    // The real reply is the first line that is not a kick reply; if all look
+    // like kick replies, it is the first only when there is one more line
+    // than kicks sent (e.g. the request was itself GET devicePower).
+    final real =
+        lines.where((l) => !_kickReplies.contains(l)).firstOrNull ??
+        (lines.length > kicks ? lines.first : null);
+    if (real != null) {
+      debugLog.add(
+        'RX-KICK',
+        lines.length == 1
+            ? 'single line is not a kick reply, taken as the answer'
+            : 'flushed ${lines.length} lines after $kicks kick(s), kick replies dropped',
+      );
       try {
-        p.completer.complete(parseReply(lines.first));
-      } catch (e) {
-        p.completer.completeError(e);
-      }
-    } else if (lines.length >= 2) {
-      debugLog.add('RX-KICK', 'flushed ${lines.length} lines, kick reply dropped');
-      try {
-        p.completer.complete(parseReply(lines.first));
+        p.completer.complete(parseReply(real));
       } catch (e) {
         p.completer.completeError(e);
       }
     } else {
-      debugLog.add('ERR', 'only the kick reply came back: no reply to "${p.command}"');
+      debugLog.add(
+        'ERR',
+        'only the kick reply came back: no reply to "${p.command}"',
+      );
       p.completer.completeError(RadProTimeout(p.command));
     }
     _pump();
@@ -169,6 +213,7 @@ class RadProClient {
     if (p == null) return;
     _inFlight = null;
     _kicked = false;
+    _kicks = 0;
     _kickLines.clear();
     _kickTimer?.cancel();
     _collectTimer?.cancel();
@@ -185,6 +230,7 @@ class RadProClient {
     final inFlight = _inFlight;
     if (inFlight != null) {
       _restartTimer();
+      _bytesSinceKick = true;
       _restartKickTimer();
       final onProgress = inFlight.onProgress;
       if (onProgress != null) {
@@ -195,14 +241,17 @@ class RadProClient {
     // Diagnostics: log chunks that do not end a line, and chunks that continue one.
     if (bytes.isNotEmpty && (bytes.last != 10 || _framer.hasPartial)) {
       final text = String.fromCharCodes(
-          bytes.map((b) => (b < 0x20 || b > 0x7E) ? 0x2E : b).take(80));
+        bytes.map((b) => (b < 0x20 || b > 0x7E) ? 0x2E : b).take(80),
+      );
       debugLog.add('RX-PART', '${bytes.length} bytes: $text');
     }
     _framer.addBytes(bytes);
   }
 
   void _onLine(String line) {
-    final shown = line.length > 200 ? '${line.substring(0, 200)}... (${line.length} chars)' : line;
+    final shown = line.length > 200
+        ? '${line.substring(0, 200)}... (${line.length} chars)'
+        : line;
     if (_settling) {
       debugLog.add('RX-LATE', shown);
       return;
@@ -215,6 +264,7 @@ class RadProClient {
     if (_kicked) {
       debugLog.add('RX', shown);
       _kickLines.add(line);
+      _kickTimer?.cancel();
       _collectTimer?.cancel();
       _collectTimer = Timer(kickCollect, _finishKick);
       return;

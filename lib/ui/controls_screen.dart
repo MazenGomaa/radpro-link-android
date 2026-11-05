@@ -5,6 +5,7 @@ import '../datalog/datalog_importer.dart';
 import '../debug/debug_log.dart';
 import '../device/device_service.dart';
 import 'format.dart';
+import 'theme.dart';
 
 class ControlsScreen extends StatelessWidget {
   const ControlsScreen({
@@ -32,7 +33,7 @@ class ControlsScreen extends StatelessWidget {
       msg = 'Could not reach the unit: $e';
     }
     debugLog.add('CTRL', msg);
-    messenger.showSnackBar(SnackBar(content: Text(msg)));
+    showMessage(messenger, msg);
   }
 
   Future<int?> _askNumber(
@@ -203,7 +204,7 @@ class ControlsScreen extends StatelessWidget {
             : null;
         final tz = device.timeZone;
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, messageRoom),
           children: [
             Card(
               child: Padding(

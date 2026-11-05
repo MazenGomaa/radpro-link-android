@@ -71,6 +71,9 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
       body: IndexedStack(index: _tab, children: pages),
+      floatingActionButton: _tab == 1
+          ? DownloadFab(device: widget.device, importer: _importer)
+          : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),

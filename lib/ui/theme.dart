@@ -62,6 +62,19 @@ const _trefoil = Color(0xFFF2C230); // radiation-sign yellow
 
 const tabular = [FontFeature.tabularFigures()];
 
+/// Short floating message (swipe down to dismiss). Floats above the bottom
+/// bar and the FAB; screens keep bottom room so their last button can be
+/// scrolled clear of it (APK +8 report: it covered buttons).
+void showMessage(ScaffoldMessengerState m, String text) {
+  m.hideCurrentSnackBar();
+  m.showSnackBar(
+    SnackBar(content: Text(text), duration: const Duration(seconds: 3)),
+  );
+}
+
+/// Bottom room under scrollable screens, about one floating message high.
+const messageRoom = 88.0;
+
 ThemeData buildTheme(Brightness b) {
   final dark = b == Brightness.dark;
   final base = ColorScheme.fromSeed(seedColor: _steelDark, brightness: b);
@@ -125,6 +138,11 @@ ThemeData buildTheme(Brightness b) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
     ),
     dividerTheme: DividerThemeData(color: colors.line, space: 1),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      dismissDirection: DismissDirection.down,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(52),

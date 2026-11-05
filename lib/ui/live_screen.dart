@@ -52,7 +52,7 @@ class LiveScreen extends StatelessWidget {
             : (cpm != null ? cpm.toStringAsFixed(1) : '--');
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, messageRoom),
           children: [
             if (importer.busy)
               Padding(

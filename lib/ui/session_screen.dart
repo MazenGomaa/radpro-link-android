@@ -77,8 +77,7 @@ class _SessionScreenState extends State<SessionScreen> {
     } catch (e) {
       debugLog.add('ERR', 'CSV export failed: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Export failed: $e')));
+        showMessage(ScaffoldMessenger.of(context), 'Export failed: $e');
       }
     }
   }

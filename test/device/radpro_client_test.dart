@@ -6,6 +6,8 @@ import 'package:radprolink/device/radpro_client.dart';
 
 import '../fakes/fake_transport.dart';
 
+late FakeTransport t0;
+
 void main() {
   test('one request in flight, replies matched in order', () async {
     final t = FakeTransport(handler: (r) => r == 'GET a' ? 'OK 1' : 'OK 2');
@@ -42,7 +44,14 @@ void main() {
     fakeAsync((async) {
       final c = RadProClient(FakeTransport());
       Object? err;
-      c.request('GET a').then((_) {}, onError: (e) { err = e; });
+      c
+          .request('GET a')
+          .then(
+            (_) {},
+            onError: (e) {
+              err = e;
+            },
+          );
       async.elapse(const Duration(milliseconds: 2900));
       expect(err, isNull);
       async.elapse(const Duration(milliseconds: 200));
@@ -75,53 +84,84 @@ void main() {
       final c = RadProClient(t);
       Object? err1;
       Object? err2;
-      c.request('GET a').then((_) {}, onError: (e) { err1 = e; });
+      c
+          .request('GET a')
+          .then(
+            (_) {},
+            onError: (e) {
+              err1 = e;
+            },
+          );
       async.flushMicrotasks();
       t.unplug();
       async.flushMicrotasks();
       expect(err1, isA<RadProClosed>());
-      c.request('GET b').then((_) {}, onError: (e) { err2 = e; });
+      c
+          .request('GET b')
+          .then(
+            (_) {},
+            onError: (e) {
+              err2 = e;
+            },
+          );
       async.flushMicrotasks();
       expect(err2, isA<RadProClosed>());
     });
   });
 
-  test('late reply after a timeout is dropped, next request gets its own reply', () {
-    fakeAsync((async) {
-      final t = FakeTransport(); // silent: replies are emitted by hand
-      final c = RadProClient(t);
-      Object? errA;
-      String? gotB;
-      c.request('GET a').then((_) {}, onError: (e) { errA = e; });
-      c.request('GET b').then((r) { gotB = r.value; });
-      async.elapse(const Duration(milliseconds: 3200));
-      expect(errA, isA<RadProTimeout>());
-      t.emit([...latin1.encode('OK late-a'), 13, 10]);
-      async.elapse(const Duration(milliseconds: 1100)); // t = 4.3 s
-      expect(t.sent, ['GET a', 'GET devicePower', 'GET b']);
-      t.emit([...latin1.encode('OK b'), 13, 10]);
-      async.flushMicrotasks();
-      expect(gotB, 'b');
-    });
-  });
+  test(
+    'late reply after a timeout is dropped, next request gets its own reply',
+    () {
+      fakeAsync((async) {
+        final t = FakeTransport(); // silent: replies are emitted by hand
+        final c = RadProClient(t);
+        Object? errA;
+        String? gotB;
+        c
+            .request('GET a')
+            .then(
+              (_) {},
+              onError: (e) {
+                errA = e;
+              },
+            );
+        c.request('GET b').then((r) {
+          gotB = r.value;
+        });
+        async.elapse(const Duration(milliseconds: 3200));
+        expect(errA, isA<RadProTimeout>());
+        t.emit([...latin1.encode('OK late-a'), 13, 10]);
+        async.elapse(const Duration(milliseconds: 1100)); // t = 4.3 s
+        expect(t.sent, ['GET a', 'GET devicePower', 'GET b']);
+        t.emit([...latin1.encode('OK b'), 13, 10]);
+        async.flushMicrotasks();
+        expect(gotB, 'b');
+      });
+    },
+  );
 
   test('reply that is an exact multiple of 32 bytes is flushed by a kick', () {
     fakeAsync((async) {
       final id = 'x' * 59; // 'OK ' + 59 + CRLF = 64 bytes
       final t = FakeTransport(
-          holdFullPackets: true,
-          handler: (r) => r == 'GET deviceId'
-              ? 'OK $id'
-              : r == 'GET devicePower'
-                  ? 'OK 1'
-                  : r == 'GET a'
-                      ? 'OK 5'
-                      : 'ERROR');
+        holdFullPackets: true,
+        handler: (r) => r == 'GET deviceId'
+            ? 'OK $id'
+            : r == 'GET devicePower'
+            ? 'OK 1'
+            : r == 'GET a'
+            ? 'OK 5'
+            : 'ERROR',
+      );
       final c = RadProClient(t);
       String? gotId;
       String? gotA;
-      c.request('GET deviceId').then((r) { gotId = r.value; });
-      c.request('GET a').then((r) { gotA = r.value; });
+      c.request('GET deviceId').then((r) {
+        gotId = r.value;
+      });
+      c.request('GET a').then((r) {
+        gotA = r.value;
+      });
       async.elapse(const Duration(seconds: 2));
       expect(gotId, id);
       expect(gotA, '5');
@@ -129,13 +169,74 @@ void main() {
     });
   });
 
+  test('kick ignored while the unit sends; the tail stuck at the end is flushed by another kick', () {
+    // test phone log 2026-11-05 05:01:09: first kick went out mid-transfer (ignored by
+    // the unit), the last part was then held by the CH340 until the 3 s timeout.
+    fakeAsync((async) {
+      var sending = true;
+      final t = FakeTransport(
+        handler: (r) {
+          if (r != 'GET devicePower' || sending) return null; // busy: ignored
+          t0.emit(latin1.encode(';3,4\r\n')); // the held tail comes out first
+          return 'OK 1';
+        },
+      );
+      t0 = t;
+      final c = RadProClient(t);
+      String? got;
+      c.request('GET datalog').then((r) {
+        got = r.value;
+      });
+      async.elapse(const Duration(milliseconds: 100));
+      t.emit(latin1.encode('OK time,tubePulseCount;;1,2'));
+      async.elapse(
+        const Duration(milliseconds: 600),
+      ); // kick 1 at 0.6 s, ignored
+      t.emit(latin1.encode(';5,6')); // unit still sending
+      sending = false; // unit done; its last bytes are stuck in the CH340
+      async.elapse(const Duration(milliseconds: 600)); // kick 2 flushes them
+      expect(t.sent, ['GET datalog', 'GET devicePower', 'GET devicePower']);
+      expect(got, 'time,tubePulseCount;;1,2;5,6;3,4');
+    });
+  });
+
+  test('a silent unit gets one kick only', () {
+    fakeAsync((async) {
+      final t = FakeTransport();
+      final c = RadProClient(t);
+      Object? err;
+      c
+          .request('GET a')
+          .then(
+            (_) {},
+            onError: (e) {
+              err = e;
+            },
+          );
+      async.elapse(const Duration(milliseconds: 3100));
+      expect(t.sent, ['GET a', 'GET devicePower']);
+      expect(err, isA<RadProTimeout>());
+    });
+  });
+
   test('silent device: the kick reply alone is not taken as the answer', () {
     fakeAsync((async) {
-      final t = FakeTransport(handler: (r) => r == 'GET devicePower' ? 'OK 1' : null);
+      final t = FakeTransport(
+        handler: (r) => r == 'GET devicePower' ? 'OK 1' : null,
+      );
       final c = RadProClient(t);
       Object? err;
       String? got;
-      c.request('GET a').then((r) { got = r.value; }, onError: (e) { err = e; });
+      c
+          .request('GET a')
+          .then(
+            (r) {
+              got = r.value;
+            },
+            onError: (e) {
+              err = e;
+            },
+          );
       async.elapse(const Duration(seconds: 2));
       expect(got, isNull);
       expect(err, isA<RadProTimeout>());

@@ -35,18 +35,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
   List<Session>? _sessions;
   Map<int, SessionSummary> _summaries = const {};
   bool _wasRecording = false;
+  bool _wasImporting = false;
 
   @override
   void initState() {
     super.initState();
     widget.recorder.addListener(_onRecorder);
+    widget.importer.addListener(_onImporter);
     _reload();
   }
 
   @override
   void dispose() {
     widget.recorder.removeListener(_onRecorder);
+    widget.importer.removeListener(_onImporter);
     super.dispose();
+  }
+
+  void _onImporter() {
+    // reload when a download ends (stored, cancelled or failed)
+    final busy = widget.importer.busy;
+    if (_wasImporting && !busy) _reload();
+    _wasImporting = busy;
   }
 
   void _onRecorder() {
@@ -73,8 +83,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Future<bool> _confirmDelete(Session s) async {
     if (widget.recorder.recording && widget.recorder.sessionId == s.id) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Stop the log before deleting it')),
+      showMessage(
+        ScaffoldMessenger.of(context),
+        'Stop the log before deleting it',
       );
       return false;
     }
@@ -104,38 +115,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final list = _sessions;
-    return Scaffold(
-      floatingActionButton: ListenableBuilder(
-        listenable: Listenable.merge([widget.importer, widget.device]),
-        builder: (context, _) {
-          if (widget.importer.busy) return const SizedBox.shrink();
-          final connected = widget.device.state == ConnState.connected;
-          return FloatingActionButton.extended(
-            icon: const Icon(Icons.download_outlined),
-            label: const Text('Download from unit'),
-            tooltip: connected ? null : 'Connect the unit first',
-            onPressed: connected ? _download : null,
-            backgroundColor: connected
-                ? null
-                : Theme.of(context).colorScheme.surfaceContainerHigh,
-            foregroundColor: connected ? null : AppColors.of(context).muted,
-          );
-        },
-      ),
-      body: list == null
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                _progress(),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: _reload,
-                    child: list.isEmpty ? _empty() : _list(list),
-                  ),
+    // The Download button is the shell's FAB ([DownloadFab]), so floating
+    // messages sit above it instead of covering it.
+    return list == null
+        ? const Center(child: CircularProgressIndicator())
+        : Column(
+            children: [
+              _progress(),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: _reload,
+                  child: list.isEmpty ? _empty() : _list(list),
                 ),
-              ],
-            ),
-    );
+              ),
+            ],
+          );
   }
 
   Widget _empty() => ListView(
@@ -267,41 +261,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Future<void> _download() async {
-    final unit = await pickDoseUnit(
-      context,
-      'Dose unit for the downloaded logs',
-    );
-    if (unit == null || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final res = await widget.importer.downloadAndImport(unit: unit);
-      final msg = res.recordsAdded == 0
-          ? 'Nothing new in the unit log'
-          : 'Downloaded ${fmtCount(res.recordsAdded)} new records '
-                '(${res.sessionsAdded} new logs)';
-      messenger.showSnackBar(SnackBar(content: Text(msg)));
-    } on ImportCancelled {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Download cancelled. Nothing was saved.')),
-      );
-    } on FormatException {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'The unit log arrived damaged 3 times. Nothing was saved. '
-            'Check the cable and try again.',
-          ),
-        ),
-      );
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Download failed. Nothing was saved. ($e)')),
-      );
-    }
-    await _reload();
-  }
-
   Widget _progress() => ListenableBuilder(
     listenable: widget.importer,
     builder: (context, _) {
@@ -331,6 +290,59 @@ class _HistoryScreenState extends State<HistoryScreen> {
             const LinearProgressIndicator(),
           ],
         ),
+      );
+    },
+  );
+}
+
+/// "Download from unit" button, shown by the shell on the History tab.
+class DownloadFab extends StatelessWidget {
+  const DownloadFab({super.key, required this.device, required this.importer});
+
+  final DeviceService device;
+  final DatalogImporter importer;
+
+  Future<void> _download(BuildContext context) async {
+    final unit = await pickDoseUnit(
+      context,
+      'Dose unit for the downloaded logs',
+    );
+    if (unit == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    String msg;
+    try {
+      final res = await importer.downloadAndImport(unit: unit);
+      msg = res.recordsAdded == 0
+          ? 'Nothing new in the unit log'
+          : 'Downloaded ${fmtCount(res.recordsAdded)} new records '
+                '(${res.sessionsAdded} new logs)';
+    } on ImportCancelled {
+      msg = 'Download cancelled. Nothing was saved.';
+    } on FormatException {
+      msg =
+          'The unit log arrived damaged 3 times. Nothing was saved. '
+          'Check the cable and try again.';
+    } catch (e) {
+      msg = 'Download failed. Nothing was saved. ($e)';
+    }
+    showMessage(messenger, msg);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([importer, device]),
+    builder: (context, _) {
+      if (importer.busy) return const SizedBox.shrink();
+      final connected = device.state == ConnState.connected;
+      return FloatingActionButton.extended(
+        icon: const Icon(Icons.download_outlined),
+        label: const Text('Download from unit'),
+        tooltip: connected ? null : 'Connect the unit first',
+        onPressed: connected ? () => _download(context) : null,
+        backgroundColor: connected
+            ? null
+            : Theme.of(context).colorScheme.surfaceContainerHigh,
+        foregroundColor: connected ? null : AppColors.of(context).muted,
       );
     },
   );

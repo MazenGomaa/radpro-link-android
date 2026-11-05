@@ -102,3 +102,14 @@
     hint once per app run.
   - Controls: plain-language results ("Unit clock set to phone time", "The unit refused ..."), power subtitle,
     tube time shown in hours while typing, labels without "...".
+
+## 2026-11-05: +8 result, 1.0.0+9
+- +8 on the test phone (log 05:01): everything works as described. Downloads 3.6-4.7 s, 30.6 kB, re-download adds 0.
+- Bug in the log (05:01:09): download timed out. The only kick went out 0.5 s in, while the unit was still sending
+  (ignored); the last part was then held by the CH340 for 3 s (full-packet quirk at the end of the stream) and came
+  out only with the next poll ("Bad decimal" on that poll). Fix in +9: another kick after every 0.5 s of silence,
+  but only if bytes arrived since the previous kick (a silent unit still gets one). Real reply = first line that is
+  not `OK 0`/`OK 1`. Tests reproduce the log.
+- User note: pop-up messages covered buttons at the bottom. User chose: floating, 3 s, swipe down to dismiss,
+  bottom room on every screen; the Download button is now the shell's FAB so messages float above it.
+- The user did not re-download the old unit logs: session 23 is still the merged one (1261 readings).
