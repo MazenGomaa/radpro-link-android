@@ -15,14 +15,16 @@ logs its data, and shows it later. Nothing is decided yet beyond that: plan with
    (protocol, firmware) but never written.
 
 ## Plan and log
-- Current plan: `docs/plans/2026-11-04-rad-pro-link.md` (Rad Pro Link, `com.mazengomaa.radprolink`).
+- Current plan: `docs/plans/2026-11-05-devices-bluetooth-settings.md` (settings, USB/Bluetooth picker, other devices).
+- Done plan: `docs/plans/2026-11-04-rad-pro-link.md` (Rad Pro Link, `com.mazengomaa.radprolink`, 1.0.0+11).
 - App decisions and APK test results: `docs/notes.md` (dated).
 
 ## Next session (start here)
-Plan `docs/plans/2026-11-04-rad-pro-link.md`: **all 6 tasks implemented** (ledger `docs/progress-ledger.md`, 80 tests).
-+6..+11 passed (+11 = icon + fixes for the 18 whole-app review findings, `docs/notes.md` 2026-11-05).
-No open app task: the user brings new edits next session. Unanswered offers: support other Rad Pro devices
-(only CH340 vid 0x1a86 now); replace the unit UID published in a test/notes; push ea91926+ to the public repo. Public repo: github.com/MazenGomaa/radpro-link-android
+Plan `docs/plans/2026-11-05-devices-bluetooth-settings.md` is **approved, not started**. First turn it into a
+task-by-task plan (superpowers:writing-plans), show the settings ranges to the user, then build in order
+**Settings → Picker → Bluetooth**, one APK each (+12, +13, +14). No hardcoded values; must work on other phones.
+Previous plan: all 6 tasks done, +11 passed (125 tests). Unanswered offers: replace the unit UID published in a
+test/notes; push ea91926+ to the public repo. Public repo: github.com/MazenGomaa/radpro-link-android
 (app-only history via `git subtree split --prefix=android-app`). Open firmware items (fork, need "erase it"):
 whole-hour zones only; `stopDatalogRead()` on unplug (review #6). Next APK = +12.
 

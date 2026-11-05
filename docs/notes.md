@@ -163,3 +163,13 @@
 - Icon OK (user). Download: 35764 chars, 4 kicks, 4.2 s, "0 added, 2117 already stored" (no duplicates).
 - Set tube time / pulse count dialogs: fresh GET tubeTime (117989 s) and GET tubePulseCount (28654) right before
   opening, values shown correctly (user); Cancel sent no SET.
+
+## 2026-11-05: next feature plan approved (devices, Bluetooth, settings)
+- Plan: `docs/plans/2026-11-05-devices-bluetooth-settings.md` (approved; build starts in a new session).
+- User decisions: picker = USB or Bluetooth first (persisted), then the available devices of that type;
+  facts stay in code but the app must work on other phones; test with a looped FTDI and a looped HC-05
+  (or either on the PC); order Settings -> Picker -> Bluetooth, one APK each; `shared_preferences` OK.
+- Found: other Rad Pro devices (GMC-800 v2, GC-01/03, FS-600/1000/5000) use the MCU's USB CDC 0483:5740
+  (`radpro/platform.io/src/stm32/stm32_comm.c`); GMC-800 v1 a CH340; FS2011 an add-on adapter. Same protocol.
+  Only the app's CH340-only filter (serial_transport.dart, main.dart, device_filter.xml) blocks them.
+- A looped adapter echoes the request, which the framer drops: it tests open/detect/IO/link loss, not a session.
