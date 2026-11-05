@@ -33,12 +33,23 @@ void main() {
         150.0,
       );
     });
-    test('device time preferred over phone time', () {
-      // phone says 30 s, unit says 60 s -> 150 cpm
+    test('phone time is used, not the unit clock (review #4)', () {
+      // phone says 30 s, unit says 60 s (clock synced forward) -> 300 cpm
       expect(
         rateBetween(r(t: 0, dev: 100, pc: 0), r(t: 30000, dev: 160, pc: 150)),
-        150.0,
+        300.0,
       );
+    });
+    test('unit-clock jitter 0/2 s does not bias the average low', () {
+      // polls 1 s apart by the phone; unit second deltas 0, 2, 0, 2
+      final st = computeStats(s(DoseUnit.cpm), [
+        r(t: 0, dev: 100, pc: 0),
+        r(t: 1000, dev: 100, pc: 1),
+        r(t: 2000, dev: 102, pc: 2),
+        r(t: 3000, dev: 102, pc: 3),
+        r(t: 4000, dev: 104, pc: 4),
+      ]);
+      expect(st.avgCpm, 60.0);
     });
     test('falls back to phone time when device time missing or equal', () {
       expect(rateBetween(r(t: 0, pc: 0), r(t: 30000, pc: 150)), 300.0);

@@ -26,7 +26,14 @@ void main() {
     String? Function(String req)? reply,
   }) {
     fakeAsync((async) {
-      final t = FakeTransport(handler: (r) => reply?.call(r) ?? healthyUnit(r));
+      // reply: null = healthy unit's answer, '' = stay silent
+      final t = FakeTransport(
+        handler: (r) {
+          final v = reply?.call(r);
+          if (v == '') return null;
+          return v ?? healthyUnit(r);
+        },
+      );
       final s = DeviceService(
         opener: () async => t,
         pollInterval: const Duration(hours: 1),
@@ -46,14 +53,14 @@ void main() {
   test('syncTime sends unix seconds then zone, updates cached zone', () {
     withUnit((async, s, t) {
       final now = DateTime.utc(2026, 11, 4, 12);
-      bool? ok;
+      SyncResult? ok;
       s.syncTime(now, const Duration(hours: 2)).then((v) => ok = v);
       async.flushMicrotasks();
       expect(t.sent, [
         'SET deviceTime ${now.millisecondsSinceEpoch ~/ 1000}',
         'SET deviceTimeZone 2.0',
       ]);
-      expect(ok, isTrue);
+      expect(ok, SyncResult.ok);
       expect(s.timeZone, 2.0);
     }, reply: okSet);
   });
@@ -62,7 +69,7 @@ void main() {
     withUnit((async, s, t) {
       final start = DateTime.utc(2026, 11, 5, 4, 24, 46, 497);
       DateTime clock() => start.add(async.elapsed);
-      bool? ok;
+      SyncResult? ok;
       s
           .syncTimeOnSecond(const Duration(hours: 2), clock: clock)
           .then((v) => ok = v);
@@ -73,8 +80,40 @@ void main() {
         t.sent.first,
         'SET deviceTime ${start.millisecondsSinceEpoch ~/ 1000 + 1}',
       );
-      expect(ok, isTrue);
+      expect(ok, SyncResult.ok);
     }, reply: okSet);
+  });
+
+  test('sync waits for a stalled poll and is not sent late (review #8)', () {
+    var stall = false;
+    withUnit((async, s, t) {
+      stall = true;
+      final start = DateTime.utc(2026, 11, 5, 4, 24, 46, 900);
+      DateTime clock() => start.add(async.elapsed);
+      // a request that takes 2.5 s (slow reply) is in flight
+      s.client!.request('GET tubeRate').then((_) {}, onError: (_) {});
+      SyncResult? ok;
+      s
+          .syncTimeOnSecond(const Duration(hours: 2), clock: clock)
+          .then((v) => ok = v);
+      async.elapse(const Duration(milliseconds: 2500));
+      stall = false;
+      t.emit([...'OK 1.0'.codeUnits, 13, 10]);
+      async.elapse(const Duration(milliseconds: 1200));
+      final set = t.sent.firstWhere((r) => r.startsWith('SET deviceTime'));
+      // computed after the link was idle: 46.9 + 2.5 s -> next full second 50
+      expect(set, 'SET deviceTime ${start.millisecondsSinceEpoch ~/ 1000 + 4}');
+      expect(ok, SyncResult.ok);
+    }, reply: (r) => stall && r.startsWith('GET') ? '' : okSet(r));
+  });
+
+  test('zone refused after the time was set -> zoneRefused (review #9)', () {
+    withUnit((async, s, t) {
+      SyncResult? ok;
+      s.syncTime(DateTime.utc(2026), Duration.zero).then((v) => ok = v);
+      async.flushMicrotasks();
+      expect(ok, SyncResult.zoneRefused);
+    }, reply: (r) => r.startsWith('SET deviceTimeZone') ? 'ERROR' : okSet(r));
   });
 
   test('clockDiffSeconds rounds instead of truncating', () {
@@ -87,10 +126,10 @@ void main() {
 
   test('syncTime stops after an ERROR to SET deviceTime', () {
     withUnit((async, s, t) {
-      bool? ok;
+      SyncResult? ok;
       s.syncTime(DateTime.utc(2026), Duration.zero).then((v) => ok = v);
       async.flushMicrotasks();
-      expect(ok, isFalse);
+      expect(ok, SyncResult.timeRefused);
       expect(t.sent.length, 1);
     }, reply: (r) => r.startsWith('SET') ? 'ERROR' : null);
   });

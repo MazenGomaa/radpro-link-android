@@ -7,11 +7,13 @@ int pulseDelta(int prev, int next) {
   return d > 0x80000000 ? -1 : d;
 }
 
-/// Interval between two readings in ms: unit clock if both have it and it
-/// moved, else phone time. Null when the interval is not positive.
+/// Interval between two readings in ms, from `tMs`; null when not positive.
+///
+/// Phone logs: `tMs` is phone time. The unit clock is whole seconds and the
+/// 1 s poll gives deltas of 0, 2, 0, 2 near a second boundary, and a clock
+/// sync during a log steps it, so it is not used. Unit logs: `tMs` is the unit
+/// time already.
 int? _intervalMs(Reading a, Reading b) {
-  final da = a.deviceTime, db = b.deviceTime;
-  if (da != null && db != null && db - da > 0) return (db - da) * 1000;
   final dt = b.tMs - a.tMs;
   return dt > 0 ? dt : null;
 }

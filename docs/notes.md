@@ -131,3 +131,30 @@
 
 ## 2026-11-05: APK 2 checklist closed
 - User: screen off 10 min while logging and unplug/replug during logging: "Both are fine".
+
+## 2026-11-05: icon, whole-app review, 1.0.0+11
+- Icon: radiation trefoil (#F2C230) on graphite (#1E2428); adaptive vector + monochrome (Android 13 themed) +
+  legacy PNGs, drawn from the ISO 361 proportions (disc R, blades 1.5R..5R, 60 deg).
+- Fresh reviewer agent over the whole app (branch review/whole-app): 7 Important, 11 Minor, all checked against
+  the code and fixed with tests (107 -> 125 tests):
+  1. GET deviceId failed at connect -> UID null -> a download stored every record again. Now re-read before the
+     download; still unknown -> refused (UnitIdUnknown), nothing written.
+  2. Unit log ring wrap cut a running session's `;;` and first records -> it became a new History entry. Now a
+     downloaded part continues the stored session holding its first known record (record -> session map).
+  3. Forward clock step inside a unit session (sync after an RTC reset) was not split. Now split on a jump
+     > max(1 h, 10x median interval) as well as on a step back.
+  4. Rates used the unit clock when it moved (0/2 s poll jitter -> phone averages ~33% low; syncs added steps).
+     Now t_ms only (phone time for phone logs; unit logs store unit time in t_ms anyway). Old phone readings keep
+     their stored rate_cpm.
+  5. Set tube time pre-filled 0 when GET tubeTime failed. Now no dialog without a fresh read (same for pulse count, #11).
+  6. Firmware (not fixed, outside the app): unplug mid-download leaves `datalog.read.active` set, so the unit stops
+     logging and answers ERROR to GET datalog until power off/on, SET deviceTime or erase. Suggested fork fix:
+     `stopDatalogRead()` in `clearComm`/`closeComm` (flash only after "erase it"). App: "turn the unit off and on".
+  7. 3 failed polls -> disconnected for good, log silently stopped. Now reconnect after 2/5/10/30 s (stops on user
+     Disconnect or unplug); the notification says "unit not connected" after 5 s without readings.
+  8-18: sync holds polls and waits for an idle link; "zone refused" message; cached unit state cleared on
+     disconnect and devicePower polled; connect generation counter; USB detach filtered to the CH340; delete
+     blocked during a download (and appends to a deleted session dropped); History reload sequence; 200 ms settle
+     after kicked replies; SQLite < 3.25 fallback for summaries; dialog controller disposed.
+- Not fixed (test gaps only): LogRecorder.stop() during start(); swiping the app away while logging (plugin
+  behaviour unknown).

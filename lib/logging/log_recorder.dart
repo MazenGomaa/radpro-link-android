@@ -16,7 +16,14 @@ class LogRecorder extends ChangeNotifier {
     this._db,
     this._background, {
     DateTime Function()? clock,
+    this.staleAfter = const Duration(seconds: 5),
   }) : _clock = clock ?? DateTime.now;
+
+  /// No reading for this long while logging: the notification says the unit
+  /// is not connected (instead of a count that silently stops).
+  final Duration staleAfter;
+  Timer? _staleTimer;
+  bool _stale = false;
 
   final ReadingSource _source;
   final AppDatabase _db;
@@ -40,7 +47,23 @@ class LogRecorder extends ChangeNotifier {
   int? get startedAtMs => _recording ? _startedAt : null;
   int? _startedAt;
 
-  String _text() => 'Rad Pro Link: logging, $_count readings';
+  String _text() => _stale
+      ? 'Rad Pro Link: logging, unit not connected ($_count readings)'
+      : 'Rad Pro Link: logging, $_count readings';
+
+  /// True while logging but no reading came for [staleAfter].
+  bool get waitingForUnit => _recording && _stale;
+
+  void _armStale() {
+    _staleTimer?.cancel();
+    _staleTimer = Timer(staleAfter, () {
+      if (!_recording) return;
+      _stale = true;
+      debugLog.add('LOG', 'no reading for ${staleAfter.inSeconds} s');
+      _background.update(_text());
+      notifyListeners();
+    });
+  }
 
   Future<void> start(DoseUnit unit) async {
     if (_recording) return;
@@ -59,8 +82,10 @@ class LogRecorder extends ChangeNotifier {
     _count = 0;
     _lastReadingMs = null;
     _recording = true;
+    _stale = false;
     debugLog.add('LOG', 'session $_sessionId started (${unit.name})');
     _sub = _source.readings.listen(_onReading);
+    _armStale();
     await _background.start(_text());
     notifyListeners();
   }
@@ -68,6 +93,9 @@ class LogRecorder extends ChangeNotifier {
   void _onReading(LiveReading r) {
     final id = _sessionId;
     if (!_recording || id == null) return;
+    _armStale();
+    final wasStale = _stale;
+    _stale = false;
     _chain = _chain
         .then((_) async {
           await _db.addReading(
@@ -82,7 +110,7 @@ class LogRecorder extends ChangeNotifier {
           );
           _count++;
           _lastReadingMs = r.phoneTime.millisecondsSinceEpoch;
-          if (_count == 1 || _count % 10 == 0) {
+          if (wasStale || _count == 1 || _count % 10 == 0) {
             await _background.update(_text());
           }
           notifyListeners();
@@ -98,6 +126,8 @@ class LogRecorder extends ChangeNotifier {
   Future<void> stop() async {
     if (!_recording) return;
     _recording = false;
+    _staleTimer?.cancel();
+    _stale = false;
     await _sub?.cancel();
     _sub = null;
     await flush();
@@ -115,6 +145,7 @@ class LogRecorder extends ChangeNotifier {
 
   @override
   void dispose() {
+    _staleTimer?.cancel();
     _sub?.cancel();
     super.dispose();
   }

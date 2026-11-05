@@ -27,6 +27,21 @@ class ImportCancelled implements Exception {
   String toString() => 'Import cancelled';
 }
 
+/// `GET deviceId` failed: without the unit's UID the stored records can't be
+/// matched and every record would be stored a second time.
+class UnitIdUnknown implements Exception {
+  @override
+  String toString() => 'Unit ID unknown';
+}
+
+/// The unit answered ERROR to `GET datalog`. Rad Pro does this while its
+/// datalog read is still marked active (e.g. a download was cut off by an
+/// unplug); turning the unit off and on clears it.
+class DatalogRefused implements Exception {
+  @override
+  String toString() => 'Unit answered ERROR to GET datalog';
+}
+
 /// Before this the unit clock is taken as not set.
 const clockValidFrom = 1577836800; // 2020-01-01 UTC
 
@@ -80,6 +95,8 @@ class DatalogImporter extends ChangeNotifier {
     _bytes = 0;
     notifyListeners();
     try {
+      final uid = (await _device.refreshInfo())?.uid;
+      if (uid == null) throw UnitIdUnknown();
       late List<List<DatalogRecord>> sessions;
       for (var attempt = 1; ; attempt++) {
         final sw = Stopwatch()..start();
@@ -101,7 +118,7 @@ class DatalogImporter extends ChangeNotifier {
           'DLOG',
           'reply ${reply.value.length} chars in ${sw.elapsedMilliseconds} ms',
         );
-        if (!reply.ok) throw StateError('Unit answered ERROR to GET datalog');
+        if (!reply.ok) throw DatalogRefused();
         if (_cancel) throw ImportCancelled();
         try {
           sessions = parseDatalog(reply.value);
@@ -115,9 +132,11 @@ class DatalogImporter extends ChangeNotifier {
           if (attempt >= datalogAttempts) rethrow;
         }
       }
-      final res = await _store([
-        for (final s in sessions) ...splitAtClockSteps(s),
-      ], unit);
+      final res = await _store(
+        [for (final s in sessions) ...splitAtClockSteps(s)],
+        unit,
+        uid,
+      );
       debugLog.add('DLOG', 'import: $res');
       return res;
     } catch (e) {
@@ -133,17 +152,11 @@ class DatalogImporter extends ChangeNotifier {
   Future<ImportResult> _store(
     List<List<DatalogRecord>> sessions,
     DoseUnit unit,
+    String uid,
   ) async {
-    final uid = _device.info?.uid;
-    if (uid == null) {
-      debugLog.add('DLOG', 'unit UID unknown, importing with UID null');
-    }
     final known = await _db.deviceRecords(uid);
     final futureLimit =
         _clock().add(clockFutureSlack).millisecondsSinceEpoch ~/ 1000;
-    final existing = {
-      for (final s in await _db.deviceSessions(uid)) s.startedAt: s,
-    };
     final newSessions = <(Session, List<Reading>)>[];
     final appends = <(int, int, List<Reading>)>[];
     var added = 0, skipped = 0;
@@ -160,8 +173,14 @@ class DatalogImporter extends ChangeNotifier {
           ),
       ];
       final fresh = <Reading>[];
+      // The stored session this part continues: the one holding its first
+      // known record. Not the start time: once the unit's log ring wraps,
+      // the session's first records (and its `;;`) are gone from the reply.
+      int? storedIn;
       for (var i = 0; i < all.length; i++) {
-        if (known.contains((all[i].deviceTime!, all[i].pulseCount))) {
+        final sid = known[(all[i].deviceTime!, all[i].pulseCount)];
+        if (sid != null) {
+          storedIn ??= sid;
           skipped++;
           continue;
         }
@@ -178,17 +197,14 @@ class DatalogImporter extends ChangeNotifier {
       }
       if (fresh.isEmpty) continue;
       added += fresh.length;
-      final startMs = all.first.tMs;
-      final endMs = all.last.tMs;
-      final old = existing[startMs];
-      if (old != null) {
-        appends.add((old.id!, endMs, fresh));
+      if (storedIn != null) {
+        appends.add((storedIn, fresh.last.tMs, fresh));
       } else {
         newSessions.add((
           Session(
             source: 'device',
-            startedAt: startMs,
-            endedAt: endMs,
+            startedAt: fresh.first.tMs,
+            endedAt: fresh.last.tMs,
             doseUnit: unit,
             sensitivity: _device.sensitivity,
             deviceUid: uid,

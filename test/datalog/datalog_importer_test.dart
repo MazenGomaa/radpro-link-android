@@ -39,7 +39,7 @@ void main() {
     db = await AppDatabase.open(path: inMemoryDatabasePath);
     t = FakeTransport(handler: (r) => unit(r, datalog));
     dev = DeviceService(
-      opener: () async => t,
+      opener: () async => t, // reads `t` at each connect
       pollInterval: const Duration(hours: 1),
     );
     await dev.connect();
@@ -219,6 +219,75 @@ void main() {
     );
     expect(n, 3);
     expect(await db.sessions(), isEmpty);
+  });
+
+  test(
+    'unit log ring wrapped: the cut session still continues (review #2)',
+    () async {
+      final imp = DatalogImporter(dev, db);
+      await imp.downloadAndImport(unit: DoseUnit.uSvh);
+      // oldest page erased: first session lost its `;;` and first record, and grew
+      datalog =
+          'OK time,tubePulseCount;1762257660,250;1762257720,400;1762257780,550'
+          ';;1762300000,0;1762300060,60';
+      final res = await imp.downloadAndImport(unit: DoseUnit.uSvh);
+      expect(
+        [res.sessionsAdded, res.recordsAdded, res.recordsSkipped],
+        [0, 1, 4],
+      );
+      final s = (await db.sessions()).reversed.toList();
+      expect(s.length, 2);
+      expect(s[0].startedAt, 1762257600000);
+      expect(s[0].endedAt, 1762257780000);
+      expect((await db.readings(s[0].id!)).map((r) => r.rateCpm), [
+        null,
+        150.0,
+        150.0,
+        150.0,
+      ]);
+    },
+  );
+
+  test(
+    'unit ID read again before the import if it failed at connect (review #1)',
+    () async {
+      final imp = DatalogImporter(dev, db);
+      await imp.downloadAndImport(unit: DoseUnit.uSvh);
+      // reconnect: deviceId fails once at connect, works on the retry
+      await dev.disconnect();
+      var idCalls = 0;
+      t = FakeTransport(
+        handler: (r) =>
+            r == 'GET deviceId' && idCalls++ == 0 ? 'ERROR' : unit(r, datalog),
+      );
+      await dev.connect();
+      expect(dev.info, isNull);
+      final res = await imp.downloadAndImport(unit: DoseUnit.uSvh);
+      expect([res.sessionsAdded, res.recordsAdded], [0, 0]);
+      expect((await db.sessions()).length, 2);
+    },
+  );
+
+  test('unit ID unknown -> refused, nothing written (review #1)', () async {
+    await dev.disconnect();
+    t = FakeTransport(
+      handler: (r) => r == 'GET deviceId' ? 'ERROR' : unit(r, datalog),
+    );
+    await dev.connect();
+    await expectLater(
+      DatalogImporter(dev, db).downloadAndImport(unit: DoseUnit.uSvh),
+      throwsA(isA<UnitIdUnknown>()),
+    );
+    expect(await db.sessions(), isEmpty);
+    expect(t.sent, isNot(contains('GET datalog')));
+  });
+
+  test('ERROR to GET datalog -> DatalogRefused (review #6)', () async {
+    datalog = 'ERROR';
+    await expectLater(
+      DatalogImporter(dev, db).downloadAndImport(unit: DoseUnit.uSvh),
+      throwsA(isA<DatalogRefused>()),
+    );
   });
 
   test('busy flag while downloading', () async {

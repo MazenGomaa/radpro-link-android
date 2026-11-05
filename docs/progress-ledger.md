@@ -30,3 +30,4 @@ Task 6 Ruling: firmware stores whole-hour zones only (rtc.c setDeviceTimeZone: (
 Task 6 Ruling: controls throw StateError when disconnected and are disabled while a datalog download runs; tube-time dialog is pre-filled from GET tubeTime, pulse-count dialog from the last live reading - cost if wrong: none.
 Task 6: complete (flutter test -> 80/80 pass, flutter analyze clean)
 Final review: self-review (no subagent spawned: tool policy says spawn only when the user asks). Fixed: chart maxY when all rates are 0. Minor (deferred): CSV column phone_time_iso holds unit time for imported (device) sessions.
+Review 2026-11-05: whole-app review, 18 findings fixed on review/whole-app (125 tests), APK 1.0.0+11.

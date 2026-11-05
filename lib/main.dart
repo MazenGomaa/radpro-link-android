@@ -24,6 +24,10 @@ Future<void> main() async {
 
   UsbSerial.usbEventStream?.listen((e) {
     debugLog.add('USB', 'event ${e.event} ${e.device}');
+    // Only the unit's CH340 matters; another USB device coming or going
+    // (hub port, keyboard) must not drop the link.
+    final vid = e.device?.vid;
+    if (vid != null && vid != UsbSerialTransport.ch340Vid) return;
     if (e.event == UsbEvent.ACTION_USB_ATTACHED) {
       device.connect();
     } else if (e.event == UsbEvent.ACTION_USB_DETACHED) {

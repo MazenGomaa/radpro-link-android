@@ -66,7 +66,7 @@ void main() {
       r(a, 60000, dev: 160, pc: 70),
       r(a, 120000, dev: 220, pc: 5), // reset -> skipped
       r(a, 180000, dev: 280, pc: 35),
-      r(a, 240000, dev: 280, pc: 95), // unit clock did not move -> phone time
+      r(a, 240000, dev: 400, pc: 95), // unit clock stepped: phone time used
       r(a, 300000, pc: 0xFFFFFFF0),
       r(a, 360000, pc: 0x10), // wrap: 32 pulses
     ];
@@ -78,9 +78,16 @@ void main() {
     final want = computeStats(s, await db.readings(a));
     expect(sum[a]!.readings, 7);
     expect(sum[a]!.avgCpm, closeTo(want.avgCpm!, 1e-9));
+    expect(sum[a]!.avgCpm, closeTo(45.5, 1e-9)); // 182 pulses over 4 min
     expect(sum[b]!.readings, 1);
     expect(sum[b]!.avgCpm, isNull);
     expect(sum.length, 2);
+    // the fallback for SQLite < 3.25 gives the same numbers
+    final alt = await db.sessionSummariesNoWindow();
+    expect(alt.length, 2);
+    expect(alt[a]!.readings, 7);
+    expect(alt[a]!.avgCpm, closeTo(want.avgCpm!, 1e-9));
+    expect(alt[b]!.avgCpm, isNull);
     await db.close();
   });
 

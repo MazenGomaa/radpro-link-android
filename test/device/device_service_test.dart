@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:radprolink/device/device_service.dart';
 import 'package:radprolink/model/models.dart';
+import 'package:radprolink/protocol/replies.dart';
 
 import '../fakes/fake_transport.dart';
 
@@ -43,7 +46,8 @@ void main() {
   test('3 failed polls -> state disconnected', () {
     fakeAsync((async) {
       final t = FakeTransport(
-          handler: (r) => r == 'GET tubeRate' ? 'ERROR' : healthyUnit(r));
+        handler: (r) => r == 'GET tubeRate' ? 'ERROR' : healthyUnit(r),
+      );
       final s = DeviceService(opener: () async => t);
       s.connect();
       async.flushMicrotasks();
@@ -53,6 +57,136 @@ void main() {
       async.elapse(const Duration(seconds: 2));
       expect(s.state, ConnState.disconnected);
       expect(t.closed, isTrue);
+    });
+  });
+
+  test('after 3 failed polls it reconnects by itself (review #7)', () {
+    fakeAsync((async) {
+      var broken = false;
+      var opens = 0;
+      late FakeTransport t;
+      final s = DeviceService(
+        opener: () async {
+          opens++;
+          return t = FakeTransport(
+            handler: (r) =>
+                broken && r == 'GET tubeRate' ? 'ERROR' : healthyUnit(r),
+          );
+        },
+      );
+      s.connect();
+      async.flushMicrotasks();
+      broken = true;
+      async.elapse(const Duration(seconds: 4));
+      expect(s.state, ConnState.disconnected);
+      expect(s.reconnecting, isTrue);
+      broken = false;
+      async.elapse(const Duration(seconds: 3)); // first retry after 2 s
+      expect(opens, 2);
+      expect(s.state, ConnState.connected);
+      expect(s.reconnecting, isFalse);
+      expect(t.closed, isFalse);
+      s.disconnect();
+    });
+  });
+
+  test('user Disconnect stops the reconnect series', () {
+    fakeAsync((async) {
+      var opens = 0;
+      final s = DeviceService(
+        opener: () async {
+          opens++;
+          return FakeTransport(
+            handler: (r) => r == 'GET tubeRate' ? 'ERROR' : healthyUnit(r),
+          );
+        },
+      );
+      s.connect();
+      async.elapse(const Duration(seconds: 4));
+      expect(s.reconnecting, isTrue);
+      s.disconnect();
+      async.elapse(const Duration(seconds: 60));
+      expect(opens, 1);
+      expect(s.state, ConnState.disconnected);
+    });
+  });
+
+  test('disconnect clears the cached unit state (review #10)', () {
+    fakeAsync((async) {
+      final t = FakeTransport(handler: healthyUnit);
+      final s = DeviceService(opener: () async => t);
+      s.connect();
+      async.elapse(const Duration(seconds: 2));
+      expect(s.info, isNotNull);
+      expect(s.latest, isNotNull);
+      s.disconnect();
+      async.flushMicrotasks();
+      expect([
+        s.info,
+        s.sensitivity,
+        s.tubeType,
+        s.poweredOn,
+        s.timeZone,
+        s.latest,
+      ], everyElement(isNull));
+    });
+  });
+
+  test('power changed on the unit shows up within a poll (review #10)', () {
+    fakeAsync((async) {
+      var power = '1';
+      final t = FakeTransport(
+        handler: (r) => r == 'GET devicePower' ? 'OK $power' : healthyUnit(r),
+      );
+      final s = DeviceService(opener: () async => t);
+      s.connect();
+      async.flushMicrotasks();
+      expect(s.poweredOn, isTrue);
+      power = '0';
+      async.elapse(const Duration(seconds: 2));
+      expect(s.poweredOn, isFalse);
+      s.disconnect();
+    });
+  });
+
+  test('unplug while opening: connect does not go on (review #12)', () {
+    fakeAsync((async) {
+      final t = FakeTransport(handler: healthyUnit);
+      final open = Completer<FakeTransport?>();
+      final s = DeviceService(opener: () => open.future);
+      s.connect();
+      async.flushMicrotasks();
+      expect(s.state, ConnState.connecting);
+      s.disconnect(); // USB detach
+      async.flushMicrotasks();
+      open.complete(t);
+      async.flushMicrotasks();
+      expect(s.state, ConnState.disconnected);
+      expect(t.closed, isTrue);
+      expect(t.sent, isEmpty);
+    });
+  });
+
+  test('refreshInfo reads deviceId again when it failed at connect', () {
+    fakeAsync((async) {
+      var idOk = false;
+      final t = FakeTransport(
+        handler: (r) => r == 'GET deviceId' && !idOk ? 'ERROR' : healthyUnit(r),
+      );
+      final s = DeviceService(
+        opener: () async => t,
+        pollInterval: const Duration(hours: 1),
+      );
+      s.connect();
+      async.flushMicrotasks();
+      expect(s.info, isNull);
+      idOk = true;
+      DeviceInfo? got;
+      s.refreshInfo().then((v) => got = v);
+      async.flushMicrotasks();
+      expect(got?.software, 'Rad Pro 3.1.2test2/en');
+      expect(s.info, same(got));
+      s.disconnect();
     });
   });
 
@@ -72,9 +206,10 @@ void main() {
     fakeAsync((async) {
       var quiet = false;
       final t = FakeTransport(
-          handler: (r) => quiet && (r == 'GET tubeRate' || r == 'GET devicePower')
-              ? null
-              : healthyUnit(r));
+        handler: (r) => quiet && (r == 'GET tubeRate' || r == 'GET devicePower')
+            ? null
+            : healthyUnit(r),
+      );
       final s = DeviceService(opener: () async => t);
       s.connect();
       async.flushMicrotasks();
@@ -88,10 +223,12 @@ void main() {
   test('initial read retried once after a timeout', () {
     fakeAsync((async) {
       var idCalls = 0;
-      final t = FakeTransport(handler: (r) {
-        if (r == 'GET tubeSensitivity' && idCalls++ == 0) return null;
-        return healthyUnit(r);
-      });
+      final t = FakeTransport(
+        handler: (r) {
+          if (r == 'GET tubeSensitivity' && idCalls++ == 0) return null;
+          return healthyUnit(r);
+        },
+      );
       final s = DeviceService(opener: () async => t);
       s.connect();
       async.elapse(const Duration(seconds: 6));
@@ -104,7 +241,8 @@ void main() {
   test('stalled GET deviceId (never answers) does not corrupt the other initial reads', () {
     fakeAsync((async) {
       final t = FakeTransport(
-          handler: (r) => r == 'GET deviceId' ? null : healthyUnit(r));
+        handler: (r) => r == 'GET deviceId' ? null : healthyUnit(r),
+      );
       final s = DeviceService(opener: () async => t);
       s.connect();
       async.elapse(const Duration(seconds: 6));

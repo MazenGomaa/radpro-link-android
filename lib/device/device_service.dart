@@ -11,14 +11,28 @@ import 'serial_transport.dart';
 
 enum ConnState { disconnected, connecting, connected }
 
+/// Result of [DeviceService.syncTime].
+enum SyncResult { ok, timeRefused, zoneRefused }
+
 class DeviceService extends ChangeNotifier implements ReadingSource {
   DeviceService({
     required this.opener,
     this.pollInterval = const Duration(seconds: 1),
+    this.reconnectDelays = const [
+      Duration(seconds: 2),
+      Duration(seconds: 5),
+      Duration(seconds: 10),
+      Duration(seconds: 30),
+    ],
   });
 
   final Future<SerialTransport?> Function() opener;
   final Duration pollInterval;
+
+  /// After the link fails (3 polls without a reply) while the cable is still
+  /// in, connect is retried after each of these delays, then every last one,
+  /// until it works, the user taps Disconnect, or the cable is pulled.
+  final List<Duration> reconnectDelays;
 
   ConnState _state = ConnState.disconnected;
   DeviceInfo? _info;
@@ -31,7 +45,16 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
   SerialTransport? _transport;
   Timer? _timer;
   bool _polling = false;
+  bool _holdPolls = false;
   int _failures = 0;
+
+  /// Bumped by every connect and disconnect: an older call that resumes
+  /// after an await sees a different value and stops.
+  int _gen = 0;
+  Timer? _reconnectTimer;
+  int _reconnectTry = 0;
+  bool _retrying = false;
+
   final StreamController<LiveReading> _readings =
       StreamController<LiveReading>.broadcast();
 
@@ -48,6 +71,9 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
   Stream<LiveReading> get readings => _readings.stream;
   RadProClient? get client => _client;
 
+  /// True while waiting to reconnect after a link failure.
+  bool get reconnecting => _retrying;
+
   void _setState(ConnState s) {
     if (_state == s) return;
     debugLog.add('STATE', '${_state.name} -> ${s.name}');
@@ -55,8 +81,15 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
     notifyListeners();
   }
 
-  Future<void> connect() async {
+  /// Connect requested by the user or a USB attach: resets the retry series.
+  Future<void> connect() {
+    _cancelReconnect();
+    return _connect();
+  }
+
+  Future<void> _connect() async {
     if (_state != ConnState.disconnected) return;
+    final gen = ++_gen;
     _setState(ConnState.connecting);
     SerialTransport? t;
     try {
@@ -64,8 +97,16 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
     } catch (e) {
       debugLog.add('ERR', 'open failed: $e');
     }
+    if (gen != _gen) {
+      // disconnected (unplug, user) while opening
+      try {
+        await t?.close();
+      } catch (_) {}
+      return;
+    }
     if (t == null) {
       _setState(ConnState.disconnected);
+      if (_retrying) _scheduleReconnect();
       return;
     }
     final client = RadProClient(t);
@@ -76,7 +117,9 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
       if (identical(_client, client)) disconnect();
     });
     await _initialReads(client);
-    if (!identical(_client, client)) return; // disconnected meanwhile
+    if (gen != _gen || !identical(_client, client)) return;
+    _retrying = false;
+    _reconnectTry = 0;
     _setState(ConnState.connected);
     _timer = Timer.periodic(pollInterval, (_) => _tick());
   }
@@ -88,8 +131,11 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
   }
 
   Future<void> _initialReads(RadProClient c) async {
-    Future<void> step(String name, void Function(String v) apply,
-        {bool retry = true}) async {
+    Future<void> step(
+      String name,
+      void Function(String v) apply, {
+      bool retry = true,
+    }) async {
       if (!identical(_client, c)) return;
       try {
         String v;
@@ -121,17 +167,43 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
     }
   }
 
+  /// The unit's id; reads `GET deviceId` again if it failed at connect.
+  /// Null when that fails too.
+  Future<DeviceInfo?> refreshInfo() async {
+    if (_info != null) return _info;
+    final c = _client;
+    if (_state != ConnState.connected || c == null) return null;
+    try {
+      final v = await _get(c, 'deviceId');
+      if (identical(_client, c)) {
+        _info = parseDeviceId(v);
+        notifyListeners();
+      }
+    } catch (e) {
+      debugLog.add('ERR', 'GET deviceId again: $e');
+    }
+    return _info;
+  }
+
   Never rethrowClosed() => throw _Closed();
 
   Future<void> _tick() async {
     final c = _client;
-    if (_state != ConnState.connected || c == null || _polling || c.busy) return;
+    if (_state != ConnState.connected ||
+        c == null ||
+        _polling ||
+        _holdPolls ||
+        c.busy) {
+      return;
+    }
     _polling = true;
     try {
       final rate = parseDecimal(await _get(c, 'tubeRate'));
       final pulses = parseUInt32(await _get(c, 'tubePulseCount'));
       final batt = parseDecimal(await _get(c, 'deviceBatteryVoltage'));
       final dt = parseUInt32(await _get(c, 'deviceTime'));
+      // Power can change on the unit itself (key, auto shutdown).
+      final power = parseUInt32(await _get(c, 'devicePower')) != 0;
       if (!identical(_client, c)) return;
       final r = LiveReading(
         phoneTime: DateTime.now(),
@@ -142,33 +214,70 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
       );
       _failures = 0;
       _latest = r;
+      _poweredOn = power;
       _readings.add(r);
       notifyListeners();
     } catch (e) {
       if (!identical(_client, c)) return;
       _failures++;
       debugLog.add('ERR', 'poll failed ($_failures/3): $e');
-      if (_failures >= 3) await disconnect();
+      if (_failures >= 3) {
+        await disconnect();
+        // The cable is still in (no detach), so nothing else reconnects.
+        _retrying = true;
+        _reconnectTry = 0;
+        _scheduleReconnect();
+      }
     } finally {
       _polling = false;
     }
   }
 
+  void _scheduleReconnect() {
+    _reconnectTimer?.cancel();
+    if (reconnectDelays.isEmpty) return;
+    final d =
+        reconnectDelays[_reconnectTry.clamp(0, reconnectDelays.length - 1)];
+    _reconnectTry++;
+    debugLog.add('STATE', 'reconnecting in ${d.inSeconds} s');
+    notifyListeners();
+    _reconnectTimer = Timer(d, () {
+      if (_retrying && _state == ConnState.disconnected) _connect();
+    });
+  }
+
+  void _cancelReconnect() {
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _retrying = false;
+    _reconnectTry = 0;
+  }
+
+  /// Closes the link and forgets the unit's cached state. Also stops a
+  /// pending reconnect (user's Disconnect, cable pulled).
   Future<void> disconnect() async {
+    _cancelReconnect();
     final c = _client;
     final t = _transport;
     if (c == null && _state == ConnState.disconnected) return;
+    final gen = ++_gen;
     _timer?.cancel();
     _timer = null;
     _client = null;
     _transport = null;
+    _info = null;
+    _sensitivity = null;
+    _tubeType = null;
+    _poweredOn = null;
+    _timeZone = null;
+    _latest = null;
     c?.dispose();
     try {
       await t?.close();
     } catch (e) {
       debugLog.add('ERR', 'close failed: $e');
     }
-    _setState(ConnState.disconnected);
+    if (gen == _gen) _setState(ConnState.disconnected);
   }
 
   // ---- Controls. Each returns true on OK, false on ERROR, throws on
@@ -189,31 +298,53 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
   }
 
   /// `SET deviceTime <unix s>` then `SET deviceTimeZone <hours>`.
-  Future<bool> syncTime(DateTime now, Duration offset) {
+  Future<SyncResult> syncTime(DateTime now, Duration offset) {
     final c = _requireClient();
     return () async {
-      if (!await _set(c, 'SET deviceTime ${now.millisecondsSinceEpoch ~/ 1000}')) return false;
-      if (!await _set(c, 'SET deviceTimeZone ${formatTimeZone(offset)}')) return false;
+      if (!await _set(
+        c,
+        'SET deviceTime ${now.millisecondsSinceEpoch ~/ 1000}',
+      )) {
+        return SyncResult.timeRefused;
+      }
+      if (!await _set(c, 'SET deviceTimeZone ${formatTimeZone(offset)}')) {
+        return SyncResult.zoneRefused;
+      }
       _timeZone = unitTimeZoneHours(offset).toDouble();
       notifyListeners();
-      return true;
+      return SyncResult.ok;
     }();
   }
 
   /// [syncTime] sent right after the phone's next full second, so the unit
-  /// (whole seconds only) starts that second in step with the phone. Whether
-  /// the FM33 RTC also restarts its sub-second count on the write is unknown.
-  Future<bool> syncTimeOnSecond(
+  /// (whole seconds only) starts that second in step with the phone. Polls
+  /// are held meanwhile and the link must be idle first, so the time is not
+  /// queued behind a poll and sent late. Whether the FM33 RTC also restarts
+  /// its sub-second count on the write is unknown.
+  Future<SyncResult> syncTimeOnSecond(
     Duration offset, {
     DateTime Function() clock = DateTime.now,
   }) async {
-    _requireClient();
-    final ms = clock().millisecondsSinceEpoch;
-    await Future<void>.delayed(Duration(milliseconds: 1000 - ms % 1000));
-    final now = clock();
-    // Round: a timer firing a few ms early must not send the previous second.
-    final second = (now.millisecondsSinceEpoch + 500) ~/ 1000;
-    return syncTime(DateTime.fromMillisecondsSinceEpoch(second * 1000), offset);
+    final c = _requireClient();
+    _holdPolls = true;
+    try {
+      final idleBy = clock().add(const Duration(seconds: 10));
+      while (c.busy) {
+        if (clock().isAfter(idleBy)) throw RadProTimeout('link busy');
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      final ms = clock().millisecondsSinceEpoch;
+      await Future<void>.delayed(Duration(milliseconds: 1000 - ms % 1000));
+      final now = clock();
+      // Round: a timer firing a few ms early must not send the previous second.
+      final second = (now.millisecondsSinceEpoch + 500) ~/ 1000;
+      return await syncTime(
+        DateTime.fromMillisecondsSinceEpoch(second * 1000),
+        offset,
+      );
+    } finally {
+      _holdPolls = false;
+    }
   }
 
   Future<bool> setPower(bool on) {
@@ -247,11 +378,17 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
   }
 
   /// Reads `GET tubeTime` (seconds), for the controls dialog default.
-  Future<int> readTubeTime() async => parseUInt32(await _get(_requireClient(), 'tubeTime'));
+  Future<int> readTubeTime() async =>
+      parseUInt32(await _get(_requireClient(), 'tubeTime'));
+
+  /// Reads `GET tubePulseCount` now, for the controls dialog default.
+  Future<int> readPulseCount() async =>
+      parseUInt32(await _get(_requireClient(), 'tubePulseCount'));
 
   @override
   void dispose() {
     _timer?.cancel();
+    _reconnectTimer?.cancel();
     _readings.close();
     super.dispose();
   }
@@ -266,7 +403,8 @@ String formatTimeZone(Duration offset) {
 
 /// The zone the unit will actually store: the firmware keeps whole hours
 /// only, as `(int)(value + 12) - 12` (rtc.c `setDeviceTimeZone`).
-int unitTimeZoneHours(Duration offset) => (offset.inMinutes / 60 + 12).floor() - 12;
+int unitTimeZoneHours(Duration offset) =>
+    (offset.inMinutes / 60 + 12).floor() - 12;
 
 /// Unit clock minus phone clock, rounded to whole seconds. The unit reports
 /// whole seconds, so the result is good to about ±1 s.

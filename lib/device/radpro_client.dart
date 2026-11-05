@@ -38,6 +38,7 @@ class RadProClient {
     this.kickAfter = const Duration(milliseconds: 500),
     this.kickCommand = 'GET devicePower',
     this.kickCollect = const Duration(milliseconds: 100),
+    this.kickSettle = const Duration(milliseconds: 200),
   }) {
     _inputSub = _transport.input.listen(
       _onBytes,
@@ -73,6 +74,9 @@ class RadProClient {
   static const int maxKicks = 20;
   final String kickCommand;
   final Duration kickCollect;
+
+  /// After a kicked request ends, lines are dropped for this long.
+  final Duration kickSettle;
 
   /// What a lone line must look like to be taken as the kick's own reply.
   static const Set<String> _kickReplies = {'OK 0', 'OK 1'};
@@ -205,7 +209,14 @@ class RadProClient {
       );
       p.completer.completeError(RadProTimeout(p.command));
     }
-    _pump();
+    // A kick reply may still be on its way (the unit answered a kick after
+    // the collect window): hold the next request briefly and drop such lines.
+    _settling = true;
+    _settleTimer?.cancel();
+    _settleTimer = Timer(kickSettle, () {
+      _settling = false;
+      _pump();
+    });
   }
 
   void _onTimeout() {

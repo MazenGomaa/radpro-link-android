@@ -43,8 +43,22 @@ class ControlsScreen extends StatelessWidget {
     String label,
     int initial, {
     String Function(int v)? preview,
-  }) {
+  }) async {
     final ctrl = TextEditingController(text: '$initial');
+    try {
+      return await _numberDialog(context, title, ctrl, label, preview);
+    } finally {
+      ctrl.dispose();
+    }
+  }
+
+  Future<int?> _numberDialog(
+    BuildContext context,
+    String title,
+    TextEditingController ctrl,
+    String label,
+    String Function(int v)? preview,
+  ) {
     String helper() {
       final v = int.tryParse(ctrl.text);
       if (v == null || v > 0xFFFFFFFF) return '0 to 4,294,967,295';
@@ -112,22 +126,46 @@ class ControlsScreen extends StatelessWidget {
       if (go != true) return;
     }
     if (!context.mounted) return;
-    await _run(
-      context,
-      'Unit clock set to phone time',
-      'The unit refused the new time',
-      () => device.syncTimeOnSecond(off),
-    );
+    final messenger = ScaffoldMessenger.of(context);
+    String msg;
+    try {
+      msg = switch (await device.syncTimeOnSecond(off)) {
+        SyncResult.ok => 'Unit clock set to phone time',
+        SyncResult.timeRefused => 'The unit refused the new time',
+        SyncResult.zoneRefused =>
+          'Unit clock set, but the unit refused the time zone',
+      };
+    } catch (e) {
+      msg = 'Could not reach the unit: $e';
+    }
+    debugLog.add('CTRL', msg);
+    showMessage(messenger, msg);
+  }
+
+  /// Reads the current value for a dialog; null (and a message) if the unit
+  /// did not answer: the dialog must never pre-fill a made-up value.
+  Future<int?> _readCurrent(
+    BuildContext context,
+    String what,
+    Future<int> Function() read,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      return await read();
+    } catch (e) {
+      debugLog.add('ERR', 'read $what: $e');
+      showMessage(messenger, 'Could not read the current $what. Try again.');
+      return null;
+    }
   }
 
   Future<void> _tubeTime(BuildContext context) async {
-    int current = 0;
-    try {
-      current = await device.readTubeTime();
-    } catch (e) {
-      debugLog.add('ERR', 'GET tubeTime: $e');
-    }
-    if (!context.mounted) return;
+    final current = await _readCurrent(
+      context,
+      'tube time',
+      device.readTubeTime,
+    );
+    if (current == null || !context.mounted) return;
     final v = await _askNumber(
       context,
       'Set tube time',
@@ -145,11 +183,17 @@ class ControlsScreen extends StatelessWidget {
   }
 
   Future<void> _pulseCount(BuildContext context) async {
+    final current = await _readCurrent(
+      context,
+      'pulse count',
+      device.readPulseCount,
+    );
+    if (current == null || !context.mounted) return;
     final v = await _askNumber(
       context,
       'Set tube pulse count',
       'Pulse count',
-      device.latest?.pulseCount ?? 0,
+      current,
       preview: (v) => fmtCount(v),
     );
     if (v == null || !context.mounted) return;

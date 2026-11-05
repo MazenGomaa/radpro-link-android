@@ -19,6 +19,9 @@ class DatalogRecord {
 
 const datalogFields = 'time,tubePulseCount';
 
+/// A forward jump inside a session shorter than this is never a clock step.
+const forwardStepMin = 3600;
+
 /// Parses the text after `OK ` of a `GET datalog` reply.
 ///
 /// Format (radpro comm.c, TRANSMIT_DATALOG): the field list, then each
@@ -45,7 +48,12 @@ List<List<DatalogRecord>> parseDatalog(String value) {
     final pc = int.tryParse(f[1]);
     // Both fields are uint32 on the unit; a bigger number means bytes were
     // lost on the link and two records ran together.
-    if (t == null || pc == null || t < 0 || pc < 0 || t > 0xFFFFFFFF || pc > 0xFFFFFFFF) {
+    if (t == null ||
+        pc == null ||
+        t < 0 ||
+        pc < 0 ||
+        t > 0xFFFFFFFF ||
+        pc > 0xFFFFFFFF) {
       throw FormatException('Bad datalog record', p);
     }
     current.add(DatalogRecord(t, pc));
@@ -54,13 +62,22 @@ List<List<DatalogRecord>> parseDatalog(String value) {
   return sessions;
 }
 
-/// Splits a session wherever the unit time goes backwards (the clock was set
-/// back while logging), so every part is in time order.
+/// Splits a session wherever the unit clock was set while logging
+/// (`SET deviceTime` writes into the running session): where the time goes
+/// backwards, or jumps forward by more than [forwardStepMin] s and 10 times
+/// the session's median interval (logging intervals go up to 60 min).
 List<List<DatalogRecord>> splitAtClockSteps(List<DatalogRecord> recs) {
+  final steps = [
+    for (var i = 1; i < recs.length; i++)
+      if (recs[i].time > recs[i - 1].time) recs[i].time - recs[i - 1].time,
+  ]..sort();
+  final median = steps.isEmpty ? 0 : steps[steps.length ~/ 2];
+  final maxStep = median * 10 > forwardStepMin ? median * 10 : forwardStepMin;
   final out = <List<DatalogRecord>>[];
   var cur = <DatalogRecord>[];
   for (final r in recs) {
-    if (cur.isNotEmpty && r.time < cur.last.time) {
+    if (cur.isNotEmpty &&
+        (r.time < cur.last.time || r.time - cur.last.time > maxStep)) {
       out.add(cur);
       cur = <DatalogRecord>[];
     }

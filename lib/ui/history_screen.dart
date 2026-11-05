@@ -64,7 +64,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (widget.recorder.recording != _wasRecording) _reload();
   }
 
+  int _reloadSeq = 0;
+
   Future<void> _reload() async {
+    // Reloads can overlap (download end, log start/stop, back from a log):
+    // only the newest one may set the list.
+    final seq = ++_reloadSeq;
     _wasRecording = widget.recorder.recording;
     final s = await widget.db.sessions();
     var sum = const <int, SessionSummary>{};
@@ -73,7 +78,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     } catch (e) {
       debugLog.add('ERR', 'session summaries: $e');
     }
-    if (mounted) {
+    if (mounted && seq == _reloadSeq) {
       setState(() {
         _sessions = s;
         _summaries = sum;
@@ -86,6 +91,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
       showMessage(
         ScaffoldMessenger.of(context),
         'Stop the log before deleting it',
+      );
+      return false;
+    }
+    if (widget.importer.busy) {
+      // the download may be adding records to this log
+      showMessage(
+        ScaffoldMessenger.of(context),
+        'Wait for the download to finish before deleting a log',
       );
       return false;
     }
@@ -318,6 +331,14 @@ class DownloadFab extends StatelessWidget {
                 '(${res.sessionsAdded} new logs)';
     } on ImportCancelled {
       msg = 'Download cancelled. Nothing was saved.';
+    } on UnitIdUnknown {
+      msg =
+          'Could not read the unit ID, so stored records can\'t be matched. '
+          'Nothing was saved. Disconnect, connect and try again.';
+    } on DatalogRefused {
+      msg =
+          'The unit refused to send its log. Turn the unit off and on, '
+          'then try again.';
     } on FormatException {
       msg =
           'The unit log arrived damaged 3 times. Nothing was saved. '

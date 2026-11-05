@@ -200,6 +200,31 @@ void main() {
     });
   });
 
+  test(
+    'kick reply arriving after the collect window is not the next answer',
+    () {
+      fakeAsync((async) {
+        final t = FakeTransport(); // replies by hand
+        final c = RadProClient(t);
+        String? gotA, gotB;
+        c.request('GET datalog').then((r) => gotA = r.value);
+        c.request('GET tubeRate').then((r) => gotB = r.value);
+        async.elapse(const Duration(milliseconds: 600)); // kick 1 sent
+        t.emit([...latin1.encode('OK x'), 13, 10]); // the real reply
+        async.elapse(const Duration(milliseconds: 150)); // collect window over
+        expect(gotA, 'x');
+        t.emit([...latin1.encode('OK 1'), 13, 10]); // late kick reply
+        async.elapse(const Duration(milliseconds: 100));
+        expect(t.sent.last, 'GET devicePower'); // tubeRate held back
+        async.elapse(const Duration(milliseconds: 100));
+        expect(t.sent.last, 'GET tubeRate');
+        t.emit([...latin1.encode('OK 12.5'), 13, 10]);
+        async.flushMicrotasks();
+        expect(gotB, '12.5');
+      });
+    },
+  );
+
   test('a silent unit gets one kick only', () {
     fakeAsync((async) {
       final t = FakeTransport();

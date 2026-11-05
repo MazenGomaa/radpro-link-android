@@ -20,9 +20,10 @@ logs its data, and shows it later. Nothing is decided yet beyond that: plan with
 
 ## Next session (start here)
 Plan `docs/plans/2026-11-04-rad-pro-link.md`: **all 6 tasks implemented** (ledger `docs/progress-ledger.md`, 80 tests).
-+6 tested, fixes in +7 (passed). +8 design pass passed. +9 = repeated kick + floating messages. **+10 = tab swipe, long-press delete,
-outlined Connect, version shown: passed 2026-11-05** (`docs/notes.md`; download with 3 kicks, no timeout). Still open from the APK 2 checklist: screen-off 10 min and replug during logging.
-Open firmware question: unit stores whole-hour zones only. Next APK = +11.
++6..+10 passed (APK 2 checklist closed). **+11 = icon + fixes for the 18 whole-app review findings
+(`docs/notes.md` 2026-11-05): sent, awaiting report.** Public repo: github.com/MazenGomaa/radpro-link-android
+(app-only history via `git subtree split --prefix=android-app`). Open firmware items (fork, need "erase it"):
+whole-hour zones only; `stopDatalogRead()` on unplug (review #6). Next APK = +12.
 
 Hard-won facts (details in `docs/notes.md`):
 - Test phone: Samsung test phone (arm64). Send only `app-arm64-v8a-release.apk`.

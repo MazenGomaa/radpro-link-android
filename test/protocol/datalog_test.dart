@@ -74,6 +74,31 @@ void main() {
         ],
       );
     });
+    test('clock set forward far (sync after an RTC reset): split there', () {
+      // 1 min logging in 2000, then Sync jumps to 2026 (review #3)
+      expect(
+        splitAtClockSteps([
+          r(946684800, 1),
+          r(946684860, 2),
+          r(946684920, 3),
+          r(1793860000, 4),
+          r(1793860060, 5),
+        ]),
+        [
+          [r(946684800, 1), r(946684860, 2), r(946684920, 3)],
+          [r(1793860000, 4), r(1793860060, 5)],
+        ],
+      );
+    });
+    test('normal gaps of a 60 min log are not split', () {
+      final recs = [for (var i = 0; i < 5; i++) r(1793860000 + i * 3600, i)];
+      expect(splitAtClockSteps(recs), [recs]);
+    });
+    test('small forward sync (seconds) is not split', () {
+      expect(splitAtClockSteps([r(100, 1), r(101, 2), r(140, 3), r(141, 4)]), [
+        [r(100, 1), r(101, 2), r(140, 3), r(141, 4)],
+      ]);
+    });
     test('empty', () => expect(splitAtClockSteps([]), isEmpty));
   });
 }

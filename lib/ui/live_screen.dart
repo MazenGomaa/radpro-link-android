@@ -142,7 +142,11 @@ class LiveScreen extends StatelessWidget {
               label: Text(
                 device.state == ConnState.connecting
                     ? 'Connecting'
-                    : (connected ? 'Disconnect' : 'Connect'),
+                    : connected
+                    ? 'Disconnect'
+                    : (device.reconnecting
+                          ? 'Link lost, retrying. Connect now'
+                          : 'Connect'),
               ),
               onPressed: device.state == ConnState.connecting
                   ? null
