@@ -21,7 +21,7 @@ logs its data, and shows it later. Nothing is decided yet beyond that: plan with
 ## Next session (start here)
 Plan `docs/plans/2026-11-04-rad-pro-link.md`: **all 6 tasks implemented** (ledger `docs/progress-ledger.md`, 80 tests).
 +6 tested, fixes in +7 (passed). +8 design pass passed. +9 = repeated kick + floating messages. **+10 = tab swipe, long-press delete,
-outlined Connect, version shown (`docs/notes.md` 2026-11-05) sent, awaiting report** (the 08:22 report came from the pre-+9 app). Still open from the APK 2 checklist: screen-off 10 min and replug during logging.
+outlined Connect, version shown: passed 2026-11-05** (`docs/notes.md`; download with 3 kicks, no timeout). Still open from the APK 2 checklist: screen-off 10 min and replug during logging.
 Open firmware question: unit stores whole-hour zones only. Next APK = +11.
 
 Hard-won facts (details in `docs/notes.md`):

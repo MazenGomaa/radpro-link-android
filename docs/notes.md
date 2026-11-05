@@ -121,3 +121,10 @@
 - User requests: Connect/Disconnect did not look like a button -> outlined full-width button with a USB icon
   (user's choice). Swipe left/right to change tabs -> PageView in HomeShell (pages kept alive); History delete
   moved from swipe to long-press + confirm (user's choice), with a hint line at the end of the list.
+
+## 2026-11-05: +10 passed (log 08:35)
+- User: "All good". Log starts with APP started, version 1.0.0+10.
+- Download 08:35:13: kicks 1-3 went out while the unit was still sending (ignored, as expected), reply complete in
+  4.1 s (34.3 kB), 1 new session / 18 records, 2014 already stored. No timeout: the repeated-kick fix works on the unit.
+- Sync pressed 3 times; one landed between poll commands and was queued in order (no clash).
+- One short connect -> disconnect -> connect at start (08:34:19, 1 s); recovered on its own. Cause unknown (not seen before).
