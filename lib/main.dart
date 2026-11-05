@@ -8,6 +8,7 @@ import 'device/serial_transport.dart';
 import 'logging/foreground_service.dart';
 import 'logging/log_recorder.dart';
 import 'ui/home_shell.dart';
+import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,12 +50,8 @@ class RadProLinkApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Rad Pro Link',
-      theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.teal,
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
       home: HomeShell(device: device, recorder: recorder, db: db),
     );
   }

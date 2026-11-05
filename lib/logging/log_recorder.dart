@@ -11,8 +11,12 @@ import 'background_service.dart';
 /// Records the live readings of one session into SQLite while the app (kept
 /// alive by [BackgroundService]) is running.
 class LogRecorder extends ChangeNotifier {
-  LogRecorder(this._source, this._db, this._background, {DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+  LogRecorder(
+    this._source,
+    this._db,
+    this._background, {
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final ReadingSource _source;
   final AppDatabase _db;
@@ -32,19 +36,26 @@ class LogRecorder extends ChangeNotifier {
   DoseUnit? get unit => _unit;
   int get readingCount => _count;
 
+  /// Phone time (ms) the current session started; null when not recording.
+  int? get startedAtMs => _recording ? _startedAt : null;
+  int? _startedAt;
+
   String _text() => 'Rad Pro Link: logging, $_count readings';
 
   Future<void> start(DoseUnit unit) async {
     if (_recording) return;
     final now = _clock().millisecondsSinceEpoch;
-    _sessionId = await _db.createSession(Session(
-      source: 'phone',
-      startedAt: now,
-      doseUnit: unit,
-      sensitivity: _source.sensitivity,
-      deviceUid: _source.info?.uid,
-    ));
+    _sessionId = await _db.createSession(
+      Session(
+        source: 'phone',
+        startedAt: now,
+        doseUnit: unit,
+        sensitivity: _source.sensitivity,
+        deviceUid: _source.info?.uid,
+      ),
+    );
     _unit = unit;
+    _startedAt = now;
     _count = 0;
     _lastReadingMs = null;
     _recording = true;
@@ -57,22 +68,28 @@ class LogRecorder extends ChangeNotifier {
   void _onReading(LiveReading r) {
     final id = _sessionId;
     if (!_recording || id == null) return;
-    _chain = _chain.then((_) async {
-      await _db.addReading(Reading(
-        sessionId: id,
-        tMs: r.phoneTime.millisecondsSinceEpoch,
-        deviceTime: r.deviceTime,
-        pulseCount: r.pulseCount,
-        rateCpm: r.rateCpm,
-        batteryV: r.batteryV,
-      ));
-      _count++;
-      _lastReadingMs = r.phoneTime.millisecondsSinceEpoch;
-      if (_count == 1 || _count % 10 == 0) await _background.update(_text());
-      notifyListeners();
-    }).catchError((Object e) {
-      debugLog.add('ERR', 'log write failed: $e');
-    });
+    _chain = _chain
+        .then((_) async {
+          await _db.addReading(
+            Reading(
+              sessionId: id,
+              tMs: r.phoneTime.millisecondsSinceEpoch,
+              deviceTime: r.deviceTime,
+              pulseCount: r.pulseCount,
+              rateCpm: r.rateCpm,
+              batteryV: r.batteryV,
+            ),
+          );
+          _count++;
+          _lastReadingMs = r.phoneTime.millisecondsSinceEpoch;
+          if (_count == 1 || _count % 10 == 0) {
+            await _background.update(_text());
+          }
+          notifyListeners();
+        })
+        .catchError((Object e) {
+          debugLog.add('ERR', 'log write failed: $e');
+        });
   }
 
   /// Completes when all queued writes are done.
@@ -86,7 +103,10 @@ class LogRecorder extends ChangeNotifier {
     await flush();
     final id = _sessionId;
     if (id != null) {
-      await _db.endSession(id, _lastReadingMs ?? _clock().millisecondsSinceEpoch);
+      await _db.endSession(
+        id,
+        _lastReadingMs ?? _clock().millisecondsSinceEpoch,
+      );
       debugLog.add('LOG', 'session $id stopped, $_count readings');
     }
     await _background.stop();

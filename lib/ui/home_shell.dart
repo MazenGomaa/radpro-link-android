@@ -8,6 +8,7 @@ import '../logging/log_recorder.dart';
 import 'controls_screen.dart';
 import 'history_screen.dart';
 import 'live_screen.dart';
+import 'theme.dart';
 
 /// App bar (with the debug-log button) + bottom navigation.
 class HomeShell extends StatefulWidget {
@@ -59,6 +60,7 @@ class _HomeShellState extends State<HomeShell> {
       appBar: AppBar(
         title: const Text('Rad Pro Link'),
         actions: [
+          _ConnectionBadge(device: widget.device),
           IconButton(
             tooltip: 'Debug log',
             icon: const Icon(Icons.bug_report_outlined),
@@ -81,6 +83,63 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(icon: Icon(Icons.tune), label: 'Controls'),
         ],
       ),
+    );
+  }
+}
+
+/// Small status in the app bar: filled dot = connected, spinner =
+/// connecting, hollow dot = not connected.
+class _ConnectionBadge extends StatelessWidget {
+  const _ConnectionBadge({required this.device});
+  final DeviceService device;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final muted = AppColors.of(context).muted;
+    return ListenableBuilder(
+      listenable: device,
+      builder: (context, _) {
+        final (label, Widget mark) = switch (device.state) {
+          ConnState.connected => (
+            'Connected',
+            Icon(Icons.circle, size: 10, color: scheme.primary),
+          ),
+          ConnState.connecting => (
+            'Connecting',
+            SizedBox.square(
+              dimension: 10,
+              child: CircularProgressIndicator(strokeWidth: 2, color: muted),
+            ),
+          ),
+          ConnState.disconnected => (
+            'Not connected',
+            Icon(Icons.circle_outlined, size: 10, color: muted),
+          ),
+        };
+        return Semantics(
+          label: 'Unit: $label',
+          excludeSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                mark,
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: device.state == ConnState.connected
+                        ? scheme.onSurface
+                        : muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

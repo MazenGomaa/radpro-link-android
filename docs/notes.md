@@ -83,3 +83,22 @@
 - "Weird dates": unit sessions with years 2002-2005, 2025-01-01 00:00 and 2088-2102 = records written while the unit
   clock was not set or corrupt (e.g. 4189775056 = 2102). Only times before 2020 are flagged clock_suspect, so the
   future ones are not. Many have 1-2 records (0 s), too few for a chart.
+- User decisions: wrong-date sessions are kept and marked (not skipped); "download did not work" = the error after
+  picking µSv/h (the garbled reply above).
+
+## 2026-11-05: +7 passed; 1.0.0+8 = design pass
+- +7 (fixes above, commit `7682c52`): user reports the test steps pass.
+- Design review (frontend-design skill) accepted in full by the user. +8:
+  - Look: graphite background, steel-blue actions, radiation-sign yellow only for "attention" (logging, wrong
+    clock). Font Barlow Semi Condensed (SIL OFL, bundled in `assets/fonts`, about 320 KB, tabular digits). `lib/ui/theme.dart`.
+  - App bar: connection badge (dot / spinner / hollow dot) instead of "State: connected" on Live.
+  - Live: dose rate is the big number (log unit, µSv/h when not logging; cpm if cpm-only or no sensitivity), cpm
+    below; Pulses / Battery (2 decimals) / Unit clock (local HH:mm:ss); Start/Stop log is the main button, logging
+    line with yellow dot, elapsed time and count; Connect/Disconnect is a text button; hint text when unplugged.
+  - History: Download is a floating button; day headings (Today / Yesterday / date); wrong-clock sessions in an
+    "Unknown date" section at the end; rows say Unit log / Phone log, duration, records, average dose rate
+    (`AppDatabase.sessionSummaries`, SQL window functions, same rules as `computeStats`, tested).
+  - Session: title day + time and source; Average / Maximum / Total dose above the chart; axis unit labels; zoom
+    hint once per app run.
+  - Controls: plain-language results ("Unit clock set to phone time", "The unit refused ..."), power subtitle,
+    tube time shown in hours while typing, labels without "...".

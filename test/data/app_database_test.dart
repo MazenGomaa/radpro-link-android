@@ -1,10 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:radprolink/data/app_database.dart';
+import 'package:radprolink/history/stats.dart';
 import 'package:radprolink/model/models.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 Reading r(int sessionId, int t, {int? dev, int pc = 0}) => Reading(
-    sessionId: sessionId, tMs: t, deviceTime: dev, pulseCount: pc, rateCpm: 1.5, batteryV: 4.1);
+  sessionId: sessionId,
+  tMs: t,
+  deviceTime: dev,
+  pulseCount: pc,
+  rateCpm: 1.5,
+  batteryV: 4.1,
+);
 
 void main() {
   setUpAll(() {
@@ -16,8 +23,15 @@ void main() {
 
   test('create session, add readings, read back in t_ms order', () async {
     final db = await openDb();
-    final id = await db.createSession(Session(
-        source: 'phone', startedAt: 1000, doseUnit: DoseUnit.uGyh, sensitivity: 68.27, deviceUid: 'abc'));
+    final id = await db.createSession(
+      Session(
+        source: 'phone',
+        startedAt: 1000,
+        doseUnit: DoseUnit.uGyh,
+        sensitivity: 68.27,
+        deviceUid: 'abc',
+      ),
+    );
     await db.addReading(r(id, 3000, pc: 3));
     await db.addReading(r(id, 1000, pc: 1));
     await db.addReading(r(id, 2000, pc: 2));
@@ -35,10 +49,46 @@ void main() {
     await db.close();
   });
 
+  test('sessionSummaries: count and average match computeStats', () async {
+    final db = await openDb();
+    final s = Session(
+      source: 'device',
+      startedAt: 0,
+      doseUnit: DoseUnit.uSvh,
+      sensitivity: 68.27,
+    );
+    final a = await db.createSession(s);
+    final b = await db.createSession(s);
+    await db.createSession(s); // no readings
+    // a: device times, a counter reset, a wrap, phone-time fallback
+    final ra = [
+      r(a, 0, dev: 100, pc: 10),
+      r(a, 60000, dev: 160, pc: 70),
+      r(a, 120000, dev: 220, pc: 5), // reset -> skipped
+      r(a, 180000, dev: 280, pc: 35),
+      r(a, 240000, dev: 280, pc: 95), // unit clock did not move -> phone time
+      r(a, 300000, pc: 0xFFFFFFF0),
+      r(a, 360000, pc: 0x10), // wrap: 32 pulses
+    ];
+    for (final x in ra) {
+      await db.addReading(x);
+    }
+    await db.addReading(r(b, 5000, pc: 1));
+    final sum = await db.sessionSummaries();
+    final want = computeStats(s, await db.readings(a));
+    expect(sum[a]!.readings, 7);
+    expect(sum[a]!.avgCpm, closeTo(want.avgCpm!, 1e-9));
+    expect(sum[b]!.readings, 1);
+    expect(sum[b]!.avgCpm, isNull);
+    expect(sum.length, 2);
+    await db.close();
+  });
+
   test('endSession sets ended_at', () async {
     final db = await openDb();
     final id = await db.createSession(
-        Session(source: 'phone', startedAt: 1000, doseUnit: DoseUnit.cpm));
+      Session(source: 'phone', startedAt: 1000, doseUnit: DoseUnit.cpm),
+    );
     await db.endSession(id, 5000);
     expect((await db.sessions()).single.endedAt, 5000);
     await db.close();
@@ -47,13 +97,21 @@ void main() {
   test('closeDanglingSessions sets ended_at to last reading time', () async {
     final db = await openDb();
     final a = await db.createSession(
-        Session(source: 'phone', startedAt: 500, doseUnit: DoseUnit.cpm));
+      Session(source: 'phone', startedAt: 500, doseUnit: DoseUnit.cpm),
+    );
     await db.addReading(r(a, 1000));
     await db.addReading(r(a, 2000));
     final b = await db.createSession(
-        Session(source: 'phone', startedAt: 9000, doseUnit: DoseUnit.cpm));
-    final done = await db.createSession(Session(
-        source: 'phone', startedAt: 100, endedAt: 200, doseUnit: DoseUnit.cpm));
+      Session(source: 'phone', startedAt: 9000, doseUnit: DoseUnit.cpm),
+    );
+    final done = await db.createSession(
+      Session(
+        source: 'phone',
+        startedAt: 100,
+        endedAt: 200,
+        doseUnit: DoseUnit.cpm,
+      ),
+    );
     expect(await db.closeDanglingSessions(), 2);
     final byId = {for (final s in await db.sessions()) s.id: s};
     expect(byId[a]!.endedAt, 2000);
@@ -66,7 +124,8 @@ void main() {
   test('deleteSession removes its readings', () async {
     final db = await openDb();
     final id = await db.createSession(
-        Session(source: 'phone', startedAt: 1, doseUnit: DoseUnit.cpm));
+      Session(source: 'phone', startedAt: 1, doseUnit: DoseUnit.cpm),
+    );
     await db.addReading(r(id, 1));
     await db.deleteSession(id);
     expect(await db.sessions(), isEmpty);

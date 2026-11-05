@@ -13,6 +13,8 @@ import '../history/stats.dart';
 import '../model/models.dart';
 import 'chart_axis.dart';
 import 'format.dart';
+import 'live_screen.dart' show fmtDose;
+import 'theme.dart';
 
 class SessionScreen extends StatefulWidget {
   const SessionScreen({super.key, required this.db, required this.session});
@@ -24,6 +26,9 @@ class SessionScreen extends StatefulWidget {
   State<SessionScreen> createState() => _SessionScreenState();
 }
 
+/// The zoom hint is shown on the first chart opened in each app run.
+bool _hintShown = false;
+
 class _SessionScreenState extends State<SessionScreen> {
   List<Reading>? _readings;
 
@@ -32,9 +37,13 @@ class _SessionScreenState extends State<SessionScreen> {
       ? s.sensitivity
       : null;
 
+  late final bool _showHint;
+
   @override
   void initState() {
     super.initState();
+    _showHint = !_hintShown;
+    _hintShown = true;
     _load();
   }
 
@@ -81,7 +90,22 @@ class _SessionScreenState extends State<SessionScreen> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(fmtDateTime(s.startedAt)),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                s.clockSuspect
+                    ? fmtDateTime(s.startedAt)
+                    : '${fmtDay(DateTime.fromMillisecondsSinceEpoch(s.startedAt), DateTime.now())}, '
+                          '${fmtHm(s.startedAt)}',
+              ),
+              Text(
+                s.source == 'device' ? 'Unit log' : 'Phone log',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: AppColors.of(context).muted),
+              ),
+            ],
+          ),
           actions: [
             IconButton(
               tooltip: 'Reload',
@@ -130,16 +154,67 @@ class _SessionScreenState extends State<SessionScreen> {
       meta: meta,
       child: Text(text, style: const TextStyle(fontSize: 10)),
     );
+    final st = computeStats(s, r);
+    final c = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final showHint = _showHint;
+    String rate(double? cpm) => cpm == null
+        ? '--'
+        : (sens == null
+              ? '${cpm.toStringAsFixed(1)} cpm'
+              : '${fmtDose(cpm / sens)} ${s.doseUnit.label}');
+    Widget fig(String label, String value) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: text.labelMedium?.copyWith(color: c.muted)),
+          Text(value, style: text.titleMedium),
+        ],
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
       child: Column(
         children: [
-          Text(
-            sens == null
-                ? 'cpm (pinch to zoom, drag to pan)'
-                : 'left: cpm · right: ${s.doseUnit.label} (pinch to zoom, drag to pan)',
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: [
+                fig('Average', rate(st.avgCpm)),
+                fig('Maximum', rate(st.maxCpm)),
+                sens == null
+                    ? fig('Total counts', fmtCount(st.totalCounts))
+                    : fig(
+                        'Total dose',
+                        st.doseTotal == null
+                            ? '--'
+                            : '${st.doseTotal!.toStringAsFixed(3)} '
+                                  '${s.doseUnit == DoseUnit.uGyh ? 'µGy' : 'µSv'}',
+                      ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: [
+                Text('cpm', style: text.labelMedium?.copyWith(color: c.muted)),
+                const Spacer(),
+                if (sens != null)
+                  Text(
+                    s.doseUnit.label,
+                    style: text.labelMedium?.copyWith(color: c.muted),
+                  ),
+              ],
+            ),
+          ),
+          if (showHint)
+            Text(
+              'Pinch to zoom, drag to pan',
+              style: text.bodySmall?.copyWith(color: c.muted),
+            ),
+          const SizedBox(height: 4),
           Expanded(
             child: LineChart(
               LineChartData(
@@ -233,7 +308,7 @@ class _SessionScreenState extends State<SessionScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _row('Source', s.source),
+        _row('Source', s.source == 'device' ? 'Unit log' : 'Phone log'),
         _row('Started', fmtDateTime(s.startedAt)),
         _row('Ended', s.endedAt != null ? fmtDateTime(s.endedAt!) : 'open'),
         _row('Duration', fmtDuration(st.duration)),
@@ -268,7 +343,7 @@ class _SessionScreenState extends State<SessionScreen> {
 
   Widget _table(List<Reading> r) {
     final sens = _sens;
-    const style = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
+    const style = TextStyle(fontFeatures: tabular);
     return Column(
       children: [
         Padding(

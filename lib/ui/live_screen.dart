@@ -5,6 +5,13 @@ import '../device/device_service.dart';
 import '../logging/log_recorder.dart';
 import '../model/models.dart';
 import 'dose_unit_dialog.dart';
+import 'format.dart';
+import 'theme.dart';
+
+/// Dose rate with about 3 significant digits: 0.073, 1.46, 12.3.
+String fmtDose(double v) => v < 1
+    ? v.toStringAsFixed(3)
+    : (v < 10 ? v.toStringAsFixed(2) : v.toStringAsFixed(1));
 
 class LiveScreen extends StatelessWidget {
   const LiveScreen({
@@ -28,93 +35,115 @@ class LiveScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([device, recorder, importer]),
       builder: (context, _) {
-        final r = device.latest;
-        final connected = device.state == ConnState.connected;
-        final sens = device.sensitivity;
-        final dose = (r != null && sens != null && sens > 0)
-            ? r.rateCpm / sens
-            : null;
-        // dose rate in the recording session's unit; µSv/h when not logging
-        final doseUnit = recorder.recording ? recorder.unit! : DoseUnit.uSvh;
         final text = Theme.of(context).textTheme;
+        final c = AppColors.of(context);
+        final connected = device.state == ConnState.connected;
+        final r = connected ? device.latest : null;
+        final sens = device.sensitivity;
+        // Hero: dose rate in the log's unit (µSv/h when not logging); cpm
+        // when the log is "cpm only" or the sensitivity is unknown.
+        final unit = recorder.recording ? recorder.unit! : DoseUnit.uSvh;
+        final showDose = unit != DoseUnit.cpm && sens != null && sens > 0;
+        final dose = (r != null && showDose) ? r.rateCpm / sens : null;
+        final cpm = r?.rateCpm;
+
+        final hero = showDose
+            ? (dose != null ? fmtDose(dose) : '--')
+            : (cpm != null ? cpm.toStringAsFixed(1) : '--');
+
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            Text('State: ${device.state.name}', style: text.titleMedium),
             if (importer.busy)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(
-                    'Downloading from unit (${importer.bytesReceived} bytes)'
-                    '${recorder.recording ? '\nLive logging is paused during the download.' : ''}',
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      'Downloading the unit log '
+                      '(${fmtBytes(importer.bytesReceived)}). '
+                      '${recorder.recording ? 'Live logging pauses until it ends.' : 'Live values pause until it ends.'}',
+                    ),
                   ),
                 ),
               ),
-            if (device.info != null)
-              Text(
-                '${device.info!.hardware} · ${device.info!.software}'
-                '${device.info!.uid != null ? ' · ${device.info!.uid}' : ''}',
-              ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             Text(
-              connected && r != null ? r.rateCpm.toStringAsFixed(1) : '--',
-              style: text.displayLarge,
+              showDose ? 'Dose rate' : 'Count rate',
+              style: text.labelLarge?.copyWith(color: c.muted),
             ),
-            const Text('cpm'),
-            if (doseUnit != DoseUnit.cpm) ...[
+            Text(hero, style: text.displayLarge),
+            Text(
+              showDose ? unit.label : 'cpm',
+              style: text.titleLarge?.copyWith(color: c.muted),
+            ),
+            if (showDose) ...[
+              const SizedBox(height: 8),
+              Text(
+                cpm != null ? '${cpm.toStringAsFixed(1)} cpm' : '-- cpm',
+                style: text.titleMedium,
+              ),
+            ],
+            if (!connected) ...[
               const SizedBox(height: 16),
               Text(
-                connected && dose != null ? dose.toStringAsFixed(3) : '--',
-                style: text.headlineMedium,
+                device.state == ConnState.connecting
+                    ? 'Connecting to the unit.'
+                    : 'Plug the unit into the phone with a USB-C cable. '
+                          'It connects by itself.',
+                style: text.bodyLarge?.copyWith(color: c.muted),
               ),
-              Text(doseUnit.label),
             ],
             const SizedBox(height: 24),
-            _row(
-              'Pulse count',
-              connected && r != null ? '${r.pulseCount}' : '--',
-            ),
-            _row(
-              'Battery',
-              connected && r != null
-                  ? '${r.batteryV.toStringAsFixed(3)} V'
-                  : '--',
-            ),
-            _row(
-              'Device time',
-              connected && r?.deviceTime != null
-                  ? DateTime.fromMillisecondsSinceEpoch(
-                      r!.deviceTime! * 1000,
-                      isUtc: true,
-                    ).toIso8601String()
-                  : '--',
-            ),
-            _row('Tube', device.tubeType ?? '--'),
-            _row('Sensitivity', sens != null ? '$sens cpm/(µSv/h)' : '--'),
-            const SizedBox(height: 24),
-            if (recorder.recording)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  'Logging: ${recorder.readingCount} readings (${recorder.unit!.label})',
-                  style: text.titleMedium,
+            const Divider(),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                _readout(
+                  context,
+                  'Pulses',
+                  r != null ? fmtCount(r.pulseCount) : '--',
                 ),
+                _readout(
+                  context,
+                  'Battery',
+                  r != null ? '${r.batteryV.toStringAsFixed(2)} V' : '--',
+                ),
+                _readout(
+                  context,
+                  'Unit clock',
+                  r?.deviceTime != null ? fmtTime(r!.deviceTime! * 1000) : '--',
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              device.tubeType == null
+                  ? 'Tube --'
+                  : 'Tube ${device.tubeType}, '
+                        '${sens != null ? '$sens cpm per µSv/h' : 'sensitivity --'}',
+              style: text.bodyMedium?.copyWith(color: c.muted),
+            ),
+            const SizedBox(height: 32),
+            if (recorder.recording) _recordingBanner(context),
+            FilledButton.icon(
+              icon: Icon(
+                recorder.recording ? Icons.stop : Icons.fiber_manual_record,
               ),
-            OutlinedButton(
+              label: Text(recorder.recording ? 'Stop log' : 'Start log'),
               onPressed: recorder.recording
                   ? recorder.stop
                   : (connected ? () => _start(context) : null),
-              child: Text(recorder.recording ? 'Stop log' : 'Start log'),
             ),
-            const SizedBox(height: 8),
-            FilledButton(
-              onPressed: device.state == ConnState.connecting
-                  ? null
-                  : connected
-                  ? device.disconnect
-                  : device.connect,
-              child: Text(connected ? 'Disconnect' : 'Connect'),
+            const SizedBox(height: 4),
+            Align(
+              child: TextButton(
+                onPressed: device.state == ConnState.connecting
+                    ? null
+                    : (connected ? device.disconnect : device.connect),
+                child: Text(connected ? 'Disconnect' : 'Connect'),
+              ),
             ),
           ],
         );
@@ -122,11 +151,50 @@ class LiveScreen extends StatelessWidget {
     );
   }
 
-  Widget _row(String k, String v) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [Text(k), Text(v)],
-    ),
-  );
+  Widget _recordingBanner(BuildContext context) {
+    final c = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final start = recorder.startedAtMs;
+    final elapsed = start == null
+        ? ''
+        : fmtDuration(
+            Duration(
+              milliseconds: DateTime.now().millisecondsSinceEpoch - start,
+            ),
+          );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Icon(Icons.circle, size: 12, color: c.attention),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Logging for $elapsed, ${fmtCount(recorder.readingCount)} readings',
+              style: text.titleMedium,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _readout(BuildContext context, String label, String value) {
+    final text = Theme.of(context).textTheme;
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: text.labelMedium?.copyWith(
+              color: AppColors.of(context).muted,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(value, style: text.titleMedium),
+        ],
+      ),
+    );
+  }
 }

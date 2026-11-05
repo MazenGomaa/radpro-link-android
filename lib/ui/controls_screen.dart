@@ -16,17 +16,20 @@ class ControlsScreen extends StatelessWidget {
   final DeviceService device;
   final DatalogImporter importer;
 
+  /// Runs a control and says what happened: [done] on OK, [refused] when the
+  /// unit answers ERROR.
   Future<void> _run(
     BuildContext context,
-    String what,
+    String done,
+    String refused,
     Future<bool> Function() action,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     String msg;
     try {
-      msg = await action() ? '$what: OK' : '$what: the unit answered ERROR';
+      msg = await action() ? done : refused;
     } catch (e) {
-      msg = '$what failed: $e';
+      msg = 'Could not reach the unit: $e';
     }
     debugLog.add('CTRL', msg);
     messenger.showSnackBar(SnackBar(content: Text(msg)));
@@ -36,21 +39,28 @@ class ControlsScreen extends StatelessWidget {
     BuildContext context,
     String title,
     String label,
-    int initial,
-  ) {
+    int initial, {
+    String Function(int v)? preview,
+  }) {
     final ctrl = TextEditingController(text: '$initial');
+    String helper() {
+      final v = int.tryParse(ctrl.text);
+      if (v == null || v > 0xFFFFFFFF) return '0 to 4,294,967,295';
+      return preview?.call(v) ?? '0 to 4,294,967,295';
+    }
+
     return showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(title),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(
-            labelText: label,
-            helperText: '0 ... 4294967295',
+        content: StatefulBuilder(
+          builder: (ctx, setLocal) => TextField(
+            controller: ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (_) => setLocal(() {}),
+            decoration: InputDecoration(labelText: label, helperText: helper()),
           ),
         ),
         actions: [
@@ -102,7 +112,8 @@ class ControlsScreen extends StatelessWidget {
     if (!context.mounted) return;
     await _run(
       context,
-      'Sync time & zone',
+      'Unit clock set to phone time',
+      'The unit refused the new time',
       () => device.syncTimeOnSecond(off),
     );
   }
@@ -118,11 +129,17 @@ class ControlsScreen extends StatelessWidget {
     final v = await _askNumber(
       context,
       'Set tube time',
-      'Tube life time (seconds)',
+      'Tube life time in seconds',
       current,
+      preview: (v) => '= ${fmtHours(v)}',
     );
     if (v == null || !context.mounted) return;
-    await _run(context, 'Set tube time', () => device.setTubeTime(v));
+    await _run(
+      context,
+      'Tube time set to ${fmtHours(v)}',
+      'The unit refused the tube time',
+      () => device.setTubeTime(v),
+    );
   }
 
   Future<void> _pulseCount(BuildContext context) async {
@@ -131,16 +148,22 @@ class ControlsScreen extends StatelessWidget {
       'Set tube pulse count',
       'Pulse count',
       device.latest?.pulseCount ?? 0,
+      preview: (v) => fmtCount(v),
     );
     if (v == null || !context.mounted) return;
-    await _run(context, 'Set pulse count', () => device.setTubePulseCount(v));
+    await _run(
+      context,
+      'Pulse count set to ${fmtCount(v)}',
+      'The unit refused the pulse count',
+      () => device.setTubePulseCount(v),
+    );
   }
 
   Future<void> _erase(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Erase unit datalog'),
+        title: const Text('Erase the unit log?'),
         content: const Text(
           'Erase all records stored in the unit? This cannot be undone. '
           'Download them first from History if you need them.',
@@ -158,7 +181,12 @@ class ControlsScreen extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
-    await _run(context, 'Erase unit datalog', device.eraseDatalog);
+    await _run(
+      context,
+      'Unit log erased',
+      'The unit refused to erase its log',
+      device.eraseDatalog,
+    );
   }
 
   @override
@@ -182,7 +210,6 @@ class ControlsScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   children: [
-                    _row('State', device.state.name),
                     _row('Hardware', info?.hardware ?? '--'),
                     _row('Software', info?.software ?? '--'),
                     _row('UID', info?.uid ?? '--'),
@@ -231,18 +258,23 @@ class ControlsScreen extends StatelessWidget {
             const SizedBox(height: 8),
             FilledButton.icon(
               icon: const Icon(Icons.schedule),
-              label: const Text('Sync time & zone from phone'),
+              label: const Text('Set unit clock to phone time'),
               onPressed: enabled ? () => _syncTime(context) : null,
             ),
             const SizedBox(height: 8),
             SwitchListTile(
               title: const Text('Unit power'),
-              subtitle: const Text('SET devicePower'),
+              subtitle: const Text(
+                'Turns the unit on or off. The link stays up while it is off.',
+              ),
               value: device.poweredOn ?? false,
               onChanged: enabled && device.poweredOn != null
                   ? (v) => _run(
                       context,
-                      v ? 'Power on' : 'Power off',
+                      v ? 'Unit turned on' : 'Unit turned off',
+                      v
+                          ? 'The unit refused to turn on'
+                          : 'The unit refused to turn off',
                       () => device.setPower(v),
                     )
                   : null,
@@ -250,12 +282,12 @@ class ControlsScreen extends StatelessWidget {
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: enabled ? () => _tubeTime(context) : null,
-              child: const Text('Set tube time...'),
+              child: const Text('Set tube time'),
             ),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: enabled ? () => _pulseCount(context) : null,
-              child: const Text('Set tube pulse count...'),
+              child: const Text('Set tube pulse count'),
             ),
             const SizedBox(height: 24),
             OutlinedButton.icon(
@@ -263,7 +295,7 @@ class ControlsScreen extends StatelessWidget {
                 foregroundColor: Theme.of(context).colorScheme.error,
               ),
               icon: const Icon(Icons.delete_forever_outlined),
-              label: const Text('Erase unit datalog...'),
+              label: const Text('Erase the unit log'),
               onPressed: enabled ? () => _erase(context) : null,
             ),
           ],
