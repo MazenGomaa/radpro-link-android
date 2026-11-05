@@ -6,8 +6,11 @@ on the phone, and downloads the log stored in the unit.
 
 It was built for one modified unit: a UT334A with the Rad Pro port from
 [radpro-ut334a](https://github.com/MazenGomaa/radpro-ut334a) and a CH340G USB serial chip added inside on
-the USB-C port. The stock UT334A has no data link, so the app won't work with it as sold. Other Rad Pro
-devices with a USB serial port may work, but only the UT334A has been tested.
+the USB-C port. The stock UT334A has no data link, so the app won't work with it as sold.
+
+**Other Rad Pro devices:** not supported yet. The app only opens a CH340 USB serial chip (vendor ID
+0x1a86); Rad Pro devices that use the processor's built-in USB (CDC) are not recognised. The protocol is the
+same, so support mainly needs a wider USB filter, but only the UT334A with Rad Pro 3.1.2 has been tested.
 
 ## What it does
 
