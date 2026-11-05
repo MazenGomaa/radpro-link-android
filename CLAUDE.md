@@ -20,10 +20,9 @@ logs its data, and shows it later. Nothing is decided yet beyond that: plan with
 
 ## Next session (start here)
 Plan `docs/plans/2026-11-04-rad-pro-link.md`: **all 6 tasks implemented** (ledger `docs/progress-ledger.md`, 80 tests).
-**APK 3 = 1.0.0+6 (arm64) sent 2026-11-04, covers Tasks 4-6 and the open APK 2 checks; awaiting the user's
-step-by-step test report** (checklist: `docs/notes.md`, 2026-11-04 "APK 3"). Next: log results there, fix what the
-logs show (next APK = +7 or higher). Open firmware question for the user: unit stores whole-hour zones only.
-Git: last code commit `626f6e1` (Task 6).
++6 tested, fixes in +7 (passed). **+8 = design pass (theme, layout, copy; `docs/notes.md` 2026-11-05) sent,
+awaiting the user's report.** Still open from the APK 2 checklist: screen-off 10 min and replug during logging.
+Open firmware question: unit stores whole-hour zones only. Git: last code commit `fb84de6`. Next APK = +9.
 
 Hard-won facts (details in `docs/notes.md`):
 - Test phone: Samsung test phone (arm64). Send only `app-arm64-v8a-release.apk`.
