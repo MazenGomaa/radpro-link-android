@@ -151,7 +151,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           ),
                           trailing: s.clockSuspect
                               ? const Tooltip(
-                                  message: 'Unit clock was not set (time before 2020)',
+                                  message: 'Unit clock was wrong (before 2020 or in the future)',
                                   child: Icon(Icons.warning_amber_outlined),
                                 )
                               : null,

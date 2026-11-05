@@ -11,6 +11,7 @@ import '../debug/debug_log.dart';
 import '../history/csv_export.dart';
 import '../history/stats.dart';
 import '../model/models.dart';
+import 'chart_axis.dart';
 import 'format.dart';
 
 class SessionScreen extends StatefulWidget {
@@ -103,9 +104,12 @@ class _SessionScreenState extends State<SessionScreen> {
         ),
         body: r == null
             ? const Center(child: CircularProgressIndicator())
-            : TabBarView(
-                physics: const NeverScrollableScrollPhysics(), // chart owns horizontal drags
-                children: [_chart(r), _stats(r), _table(r)],
+            : SafeArea(
+                top: false, // keep the chart's time axis above the nav bar
+                child: TabBarView(
+                  physics: const NeverScrollableScrollPhysics(), // chart owns horizontal drags
+                  children: [_chart(r), _stats(r), _table(r)],
+                ),
               ),
       ),
     );
@@ -120,8 +124,12 @@ class _SessionScreenState extends State<SessionScreen> {
     final spots = [for (final x in pts) FlSpot(x.tMs.toDouble(), x.cpm)];
     final minX = spots.first.x, maxX = spots.last.x;
     final peak = spots.map((e) => e.y).reduce((a, b) => a > b ? a : b);
-    final maxY = peak > 0 ? peak * 1.1 : 1.0; // all-zero session: keep a range
-    final xInterval = ((maxX - minX) / 4).clamp(1000.0, double.infinity);
+    final (maxY, yStep) = niceMax(peak); // all-zero session: 0..1
+    final xInterval = niceTimeStepMs((maxX - minX).toInt()).toDouble();
+    Widget axisLabel(TitleMeta meta, String text) => SideTitleWidget(
+      meta: meta,
+      child: Text(text, style: const TextStyle(fontSize: 10)),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
       child: Column(
@@ -152,22 +160,28 @@ class _SessionScreenState extends State<SessionScreen> {
                 borderData: FlBorderData(show: false),
                 titlesData: FlTitlesData(
                   topTitles: const AxisTitles(),
-                  leftTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: true, reservedSize: 44),
+                  // Labels only on round steps: fl_chart also draws one at
+                  // min/max, which overlapped the next label (APK 3 report).
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 36,
+                      interval: yStep,
+                      getTitlesWidget: (v, meta) => onStep(v, yStep)
+                          ? axisLabel(meta, compactNumber(v))
+                          : const SizedBox.shrink(),
+                    ),
                   ),
                   rightTitles: sens == null
                       ? const AxisTitles()
                       : AxisTitles(
                           sideTitles: SideTitles(
                             showTitles: true,
-                            reservedSize: 48,
-                            getTitlesWidget: (v, meta) => SideTitleWidget(
-                              meta: meta,
-                              child: Text(
-                                (v / sens).toStringAsFixed(3),
-                                style: const TextStyle(fontSize: 10),
-                              ),
-                            ),
+                            reservedSize: 40,
+                            interval: yStep,
+                            getTitlesWidget: (v, meta) => onStep(v, yStep)
+                                ? axisLabel(meta, compactDose(v / sens))
+                                : const SizedBox.shrink(),
                           ),
                         ),
                   bottomTitles: AxisTitles(
@@ -175,15 +189,14 @@ class _SessionScreenState extends State<SessionScreen> {
                       showTitles: true,
                       reservedSize: 28,
                       interval: xInterval,
-                      getTitlesWidget: (v, meta) => SideTitleWidget(
-                        meta: meta,
-                        child: Text(
-                          (maxX - minX) < 3600000
-                              ? fmtTime(v.toInt())
-                              : fmtHm(v.toInt()),
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                      ),
+                      getTitlesWidget: (v, meta) => onStep(v, xInterval)
+                          ? axisLabel(
+                              meta,
+                              xInterval < 60000
+                                  ? fmtTime(v.toInt())
+                                  : fmtHm(v.toInt()),
+                            )
+                          : const SizedBox.shrink(),
                     ),
                   ),
                 ),
@@ -245,8 +258,8 @@ class _SessionScreenState extends State<SessionScreen> {
           const Padding(
             padding: EdgeInsets.only(top: 12),
             child: Text(
-              'Warning: the unit clock was not set when this was recorded '
-              '(time before 2020), so its times are wrong.',
+              'Warning: the unit clock was wrong when this was recorded '
+              '(before 2020 or in the future), so its dates and times are wrong.',
             ),
           ),
       ],

@@ -103,7 +103,7 @@ class ControlsScreen extends StatelessWidget {
     await _run(
       context,
       'Sync time & zone',
-      () => device.syncTime(DateTime.now(), off),
+      () => device.syncTimeOnSecond(off),
     );
   }
 
@@ -171,7 +171,7 @@ class ControlsScreen extends StatelessWidget {
         final info = device.info;
         final r = device.latest;
         final clockDiff = (connected && r?.deviceTime != null)
-            ? r!.deviceTime! - r.phoneTime.millisecondsSinceEpoch ~/ 1000
+            ? clockDiffSeconds(r!.deviceTime!, r.phoneTime)
             : null;
         final tz = device.timeZone;
         return ListView(
@@ -215,7 +215,7 @@ class ControlsScreen extends StatelessWidget {
                       'Unit clock - phone',
                       clockDiff == null
                           ? '--'
-                          : '${clockDiff >= 0 ? '+' : ''}$clockDiff s',
+                          : '${clockDiff > 0 ? '+' : ''}$clockDiff s (±1 s)',
                     ),
                   ],
                 ),

@@ -46,4 +46,34 @@ void main() {
       throwsFormatException,
     );
   });
+  test('values above uint32 (lost separator) are bad records', () {
+    // Seen on the test phone: bytes lost mid-stream merged two records.
+    expect(
+      () => parseDatalog('time,tubePulseCount;;1767290919,9063556532'),
+      throwsFormatException,
+    );
+    expect(
+      () => parseDatalog('time,tubePulseCount;;17672909199,1'),
+      throwsFormatException,
+    );
+  });
+
+  group('splitAtClockSteps', () {
+    const r = DatalogRecord.new;
+    test('no step: unchanged', () {
+      expect(splitAtClockSteps([r(10, 1), r(70, 2), r(70, 3)]), [
+        [r(10, 1), r(70, 2), r(70, 3)],
+      ]);
+    });
+    test('clock set back inside a session: split there', () {
+      expect(
+        splitAtClockSteps([r(1000, 1), r(1060, 2), r(500, 3), r(560, 4)]),
+        [
+          [r(1000, 1), r(1060, 2)],
+          [r(500, 3), r(560, 4)],
+        ],
+      );
+    });
+    test('empty', () => expect(splitAtClockSteps([]), isEmpty));
+  });
 }

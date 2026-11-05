@@ -143,6 +143,84 @@ void main() {
     expect((await db.sessions()).single.clockSuspect, isTrue);
   });
 
+  test('session in the future (corrupt unit clock) -> clock_suspect', () async {
+    datalog = 'OK time,tubePulseCount;;4189775056,0;4189775116,30';
+    await DatalogImporter(
+      dev,
+      db,
+      clock: () => DateTime.utc(2026, 11, 5),
+    ).downloadAndImport(unit: DoseUnit.uSvh);
+    expect((await db.sessions()).single.clockSuspect, isTrue);
+  });
+
+  test('clock set back inside a unit session: split, no fake spike', () async {
+    // test phone log 2026-11-05: sync moved the unit clock back 2 h mid-session.
+    datalog =
+        'OK time,tubePulseCount;;1762257600,100;1762257660,110'
+        ';1762250000,200;1762250060,210';
+    final res = await DatalogImporter(
+      dev,
+      db,
+    ).downloadAndImport(unit: DoseUnit.uSvh);
+    expect([res.sessionsAdded, res.recordsAdded], [2, 4]);
+    final s = (await db.sessions()).reversed.toList();
+    expect(s.map((x) => x.startedAt), [1762250000000, 1762257600000]);
+    final rates = [
+      for (final x in s) (await db.readings(x.id!)).map((r) => r.rateCpm),
+    ];
+    expect(rates, [
+      [null, 10.0],
+      [null, 10.0],
+    ]);
+  });
+
+  test('same time with another pulse count is a new record', () async {
+    final imp = DatalogImporter(dev, db);
+    await imp.downloadAndImport(unit: DoseUnit.uSvh);
+    datalog = 'OK time,tubePulseCount;;1762257660,900;1762257720,960';
+    final res = await imp.downloadAndImport(unit: DoseUnit.uSvh);
+    expect(
+      [res.sessionsAdded, res.recordsAdded, res.recordsSkipped],
+      [1, 2, 0],
+    );
+  });
+
+  test('garbled reply is downloaded again', () async {
+    var n = 0;
+    t.handler = (r) {
+      if (r.startsWith('GET datalog')) {
+        n++;
+        return n == 1
+            ? 'OK time,tubePulseCount;;1762257600,1009063556532,9072'
+            : twoSessions;
+      }
+      return unit(r, datalog);
+    };
+    final res = await DatalogImporter(
+      dev,
+      db,
+    ).downloadAndImport(unit: DoseUnit.uSvh);
+    expect(n, 2);
+    expect(res.recordsAdded, 5);
+  });
+
+  test('garbled 3 times -> throws, nothing written', () async {
+    var n = 0;
+    t.handler = (r) {
+      if (r.startsWith('GET datalog')) {
+        n++;
+        return 'OK time,tubePulseCount;;1,x';
+      }
+      return unit(r, datalog);
+    };
+    await expectLater(
+      DatalogImporter(dev, db).downloadAndImport(unit: DoseUnit.uSvh),
+      throwsFormatException,
+    );
+    expect(n, 3);
+    expect(await db.sessions(), isEmpty);
+  });
+
   test('busy flag while downloading', () async {
     final imp = DatalogImporter(dev, db);
     final states = <bool>[];

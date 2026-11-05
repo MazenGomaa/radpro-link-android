@@ -63,3 +63,23 @@
   8. Controls: card values; Sync time & zone: clock minus phone about 0 s.
   9. Power switch off, then on. Set tube time to its current value (pre-filled).
   10. Erase unit datalog only if the user wants it. Then debug log > Save/Copy.
+
+## 2026-11-05: APK 3 (+6) first report (log 04:25, CSV of session 23, 3 screenshots)
+- Works: connect + kick, History list, Session screen, CSV export, Power off/on, Sync (unit answered OK).
+- Chart left axis crowded: fl_chart prints a label at maxY (peak*1.1, e.g. "24.2" over "24", "1.64 K" wrapped
+  in 44 px). Bottom axis labels hidden under the Android nav bar (Session screen body not in a SafeArea).
+- Sync then "Unit clock - phone" = -1 s every time. Unit clock is whole seconds; the app compares it with the phone's
+  ms time truncated. SET at phone .497 s -> unit runs up to 1 s behind. Whether the FM33 RTC resets its sub-second
+  phase on a BCD write is unknown (`fm33_rtc.c` only writes the BCD fields).
+- Before the sync the unit clock was +7246 s ahead (2 h 0 min 46 s: local time stored as UTC earlier + drift), so all
+  unit sessions logged before 2026-11-05 04:24 show 2 h late.
+- First download failed: `Bad datalog record 1767290919,9063556532,9072` (bytes lost in the middle of the stream,
+  before the kick; the second download of the same data was clean: `1767290919,9067;1790878129,...`). Where the bytes
+  were lost (unit, CH340, phone) is unknown. Transfer rate about 6.6 KB/s, 29.7 KB in 4.4 s.
+- Clock step bug: the sync moved the unit clock back 2 h inside an open unit session. The unit then logged records at
+  1793845486.. into the same session; the import sorted them into the middle by time -> 1490 cpm spike (1167 pulses in
+  47 s) and a pulse-count "reset". Dedupe by device time alone also dropped a new record whose time equalled an old one
+  (1793845499).
+- "Weird dates": unit sessions with years 2002-2005, 2025-01-01 00:00 and 2088-2102 = records written while the unit
+  clock was not set or corrupt (e.g. 4189775056 = 2102). Only times before 2020 are flagged clock_suspect, so the
+  future ones are not. Many have 1-2 records (0 s), too few for a chart.

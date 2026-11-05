@@ -200,6 +200,22 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
     }();
   }
 
+  /// [syncTime] sent right after the phone's next full second, so the unit
+  /// (whole seconds only) starts that second in step with the phone. Whether
+  /// the FM33 RTC also restarts its sub-second count on the write is unknown.
+  Future<bool> syncTimeOnSecond(
+    Duration offset, {
+    DateTime Function() clock = DateTime.now,
+  }) async {
+    _requireClient();
+    final ms = clock().millisecondsSinceEpoch;
+    await Future<void>.delayed(Duration(milliseconds: 1000 - ms % 1000));
+    final now = clock();
+    // Round: a timer firing a few ms early must not send the previous second.
+    final second = (now.millisecondsSinceEpoch + 500) ~/ 1000;
+    return syncTime(DateTime.fromMillisecondsSinceEpoch(second * 1000), offset);
+  }
+
   Future<bool> setPower(bool on) {
     final c = _requireClient();
     return () async {
@@ -251,5 +267,10 @@ String formatTimeZone(Duration offset) {
 /// The zone the unit will actually store: the firmware keeps whole hours
 /// only, as `(int)(value + 12) - 12` (rtc.c `setDeviceTimeZone`).
 int unitTimeZoneHours(Duration offset) => (offset.inMinutes / 60 + 12).floor() - 12;
+
+/// Unit clock minus phone clock, rounded to whole seconds. The unit reports
+/// whole seconds, so the result is good to about ±1 s.
+int clockDiffSeconds(int deviceTime, DateTime phone) =>
+    ((deviceTime * 1000 - phone.millisecondsSinceEpoch) / 1000).round();
 
 class _Closed implements Exception {}

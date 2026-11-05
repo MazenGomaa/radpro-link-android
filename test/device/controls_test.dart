@@ -58,6 +58,33 @@ void main() {
     }, reply: okSet);
   });
 
+  test('syncTimeOnSecond waits for the phone\'s next full second', () {
+    withUnit((async, s, t) {
+      final start = DateTime.utc(2026, 11, 5, 4, 24, 46, 497);
+      DateTime clock() => start.add(async.elapsed);
+      bool? ok;
+      s
+          .syncTimeOnSecond(const Duration(hours: 2), clock: clock)
+          .then((v) => ok = v);
+      async.elapse(const Duration(milliseconds: 500));
+      expect(t.sent, isEmpty);
+      async.elapse(const Duration(milliseconds: 10));
+      expect(
+        t.sent.first,
+        'SET deviceTime ${start.millisecondsSinceEpoch ~/ 1000 + 1}',
+      );
+      expect(ok, isTrue);
+    }, reply: okSet);
+  });
+
+  test('clockDiffSeconds rounds instead of truncating', () {
+    // Unit second 487 read at phone 487.115 s -> 0, not -1.
+    final phone = DateTime.fromMillisecondsSinceEpoch(1793845487115);
+    expect(clockDiffSeconds(1793845487, phone), 0);
+    expect(clockDiffSeconds(1793845486, phone), -1);
+    expect(clockDiffSeconds(1793852732, phone), 7245);
+  });
+
   test('syncTime stops after an ERROR to SET deviceTime', () {
     withUnit((async, s, t) {
       bool? ok;

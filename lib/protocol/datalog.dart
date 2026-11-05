@@ -43,11 +43,29 @@ List<List<DatalogRecord>> parseDatalog(String value) {
     if (f.length != 2) throw FormatException('Bad datalog record', p);
     final t = int.tryParse(f[0]);
     final pc = int.tryParse(f[1]);
-    if (t == null || pc == null || t < 0 || pc < 0) {
+    // Both fields are uint32 on the unit; a bigger number means bytes were
+    // lost on the link and two records ran together.
+    if (t == null || pc == null || t < 0 || pc < 0 || t > 0xFFFFFFFF || pc > 0xFFFFFFFF) {
       throw FormatException('Bad datalog record', p);
     }
     current.add(DatalogRecord(t, pc));
   }
   if (current.isNotEmpty) sessions.add(current);
   return sessions;
+}
+
+/// Splits a session wherever the unit time goes backwards (the clock was set
+/// back while logging), so every part is in time order.
+List<List<DatalogRecord>> splitAtClockSteps(List<DatalogRecord> recs) {
+  final out = <List<DatalogRecord>>[];
+  var cur = <DatalogRecord>[];
+  for (final r in recs) {
+    if (cur.isNotEmpty && r.time < cur.last.time) {
+      out.add(cur);
+      cur = <DatalogRecord>[];
+    }
+    cur.add(r);
+  }
+  if (cur.isNotEmpty) out.add(cur);
+  return out;
 }

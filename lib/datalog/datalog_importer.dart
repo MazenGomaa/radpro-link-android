@@ -30,14 +30,23 @@ class ImportCancelled implements Exception {
 /// Before this the unit clock is taken as not set.
 const clockValidFrom = 1577836800; // 2020-01-01 UTC
 
+/// A session is clock_suspect if it starts before [clockValidFrom] or ends
+/// more than this after the phone's current time (corrupt unit clock).
+const clockFutureSlack = Duration(days: 1);
+
+/// Download attempts when a reply does not parse (bytes lost on the link).
+const datalogAttempts = 3;
+
 /// Downloads the unit's datalog (`GET datalog`) and stores it as History
 /// sessions (source `device`). Nothing is written unless the whole reply
 /// arrived and parsed.
 class DatalogImporter extends ChangeNotifier {
-  DatalogImporter(this._device, this._db);
+  DatalogImporter(this._device, this._db, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   final DeviceService _device;
   final AppDatabase _db;
+  final DateTime Function() _clock;
 
   bool _busy = false;
   bool _cancel = false;
@@ -70,25 +79,45 @@ class DatalogImporter extends ChangeNotifier {
     _cancel = false;
     _bytes = 0;
     notifyListeners();
-    final sw = Stopwatch()..start();
     try {
-      debugLog.add('DLOG', 'download started');
-      final reply = await client.request(
-        'GET datalog',
-        onProgress: (n) {
-          _bytes = n;
-          onProgress?.call(n);
-          if (n == 1 || n % 512 < 64) notifyListeners();
-        },
-      );
-      debugLog.add(
-        'DLOG',
-        'reply ${reply.value.length} chars in ${sw.elapsedMilliseconds} ms',
-      );
-      if (!reply.ok) throw StateError('Unit answered ERROR to GET datalog');
-      if (_cancel) throw ImportCancelled();
-      final sessions = parseDatalog(reply.value);
-      final res = await _store(sessions, unit);
+      late List<List<DatalogRecord>> sessions;
+      for (var attempt = 1; ; attempt++) {
+        final sw = Stopwatch()..start();
+        debugLog.add(
+          'DLOG',
+          'download started (attempt $attempt/$datalogAttempts)',
+        );
+        _bytes = 0;
+        notifyListeners();
+        final reply = await client.request(
+          'GET datalog',
+          onProgress: (n) {
+            _bytes = n;
+            onProgress?.call(n);
+            if (n == 1 || n % 512 < 64) notifyListeners();
+          },
+        );
+        debugLog.add(
+          'DLOG',
+          'reply ${reply.value.length} chars in ${sw.elapsedMilliseconds} ms',
+        );
+        if (!reply.ok) throw StateError('Unit answered ERROR to GET datalog');
+        if (_cancel) throw ImportCancelled();
+        try {
+          sessions = parseDatalog(reply.value);
+          break;
+        } on FormatException catch (e) {
+          final at = reply.value.indexOf(e.source?.toString() ?? '\u0000');
+          debugLog.add(
+            'DLOG',
+            'garbled reply (bytes lost on the link) at char $at: ${e.message} "${e.source}"',
+          );
+          if (attempt >= datalogAttempts) rethrow;
+        }
+      }
+      final res = await _store([
+        for (final s in sessions) ...splitAtClockSteps(s),
+      ], unit);
       debugLog.add('DLOG', 'import: $res');
       return res;
     } catch (e) {
@@ -109,7 +138,9 @@ class DatalogImporter extends ChangeNotifier {
     if (uid == null) {
       debugLog.add('DLOG', 'unit UID unknown, importing with UID null');
     }
-    final known = await _db.deviceTimes(uid);
+    final known = await _db.deviceRecords(uid);
+    final futureLimit =
+        _clock().add(clockFutureSlack).millisecondsSinceEpoch ~/ 1000;
     final existing = {
       for (final s in await _db.deviceSessions(uid)) s.startedAt: s,
     };
@@ -130,7 +161,7 @@ class DatalogImporter extends ChangeNotifier {
       ];
       final fresh = <Reading>[];
       for (var i = 0; i < all.length; i++) {
-        if (known.contains(all[i].deviceTime)) {
+        if (known.contains((all[i].deviceTime!, all[i].pulseCount))) {
           skipped++;
           continue;
         }
@@ -161,7 +192,9 @@ class DatalogImporter extends ChangeNotifier {
             doseUnit: unit,
             sensitivity: _device.sensitivity,
             deviceUid: uid,
-            clockSuspect: recs.first.time < clockValidFrom,
+            clockSuspect:
+                recs.first.time < clockValidFrom ||
+                recs.last.time > futureLimit,
           ),
           fresh,
         ));

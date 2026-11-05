@@ -84,13 +84,14 @@ WHERE ended_at IS NULL''');
     return rows.map(Session.fromMap).toList();
   }
 
-  /// Every stored device_time of the unit's imported sessions with this UID.
-  Future<Set<int>> deviceTimes(String? uid) async {
+  /// Every stored (device_time, pulse_count) of the unit's imported sessions
+  /// with this UID. Time alone is not unique once the unit clock was set back.
+  Future<Set<(int, int)>> deviceRecords(String? uid) async {
     final rows = await _db.rawQuery('''
-SELECT r.device_time AS t FROM readings r JOIN sessions s ON s.id = r.session_id
+SELECT r.device_time AS t, r.pulse_count AS p FROM readings r JOIN sessions s ON s.id = r.session_id
 WHERE s.source = 'device' AND r.device_time IS NOT NULL AND ${uid == null ? 's.device_uid IS NULL' : 's.device_uid = ?'}''',
         uid == null ? null : [uid]);
-    return {for (final r in rows) r['t'] as int};
+    return {for (final r in rows) (r['t'] as int, r['p'] as int)};
   }
 
   /// Writes a datalog import in one transaction: new sessions with their
