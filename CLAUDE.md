@@ -20,8 +20,8 @@ logs its data, and shows it later. Nothing is decided yet beyond that: plan with
 
 ## Next session (start here)
 Plan `docs/plans/2026-11-04-rad-pro-link.md`: **all 6 tasks implemented** (ledger `docs/progress-ledger.md`, 80 tests).
-+6..+10 passed (APK 2 checklist closed). **+11 = icon + fixes for the 18 whole-app review findings
-(`docs/notes.md` 2026-11-05): sent, awaiting report.** Public repo: github.com/MazenGomaa/radpro-link-android
++6..+11 passed (+11 = icon + fixes for the 18 whole-app review findings, `docs/notes.md` 2026-11-05).
+No open app task: ask the user what is next. Public repo: github.com/MazenGomaa/radpro-link-android
 (app-only history via `git subtree split --prefix=android-app`). Open firmware items (fork, need "erase it"):
 whole-hour zones only; `stopDatalogRead()` on unplug (review #6). Next APK = +12.
 

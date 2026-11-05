@@ -158,3 +158,8 @@
      after kicked replies; SQLite < 3.25 fallback for summaries; dialog controller disposed.
 - Not fixed (test gaps only): LogRecorder.stop() during start(); swiping the app away while logging (plugin
   behaviour unknown).
+
+## 2026-11-05: +11 passed (logs 10:01, 10:02)
+- Icon OK (user). Download: 35764 chars, 4 kicks, 4.2 s, "0 added, 2117 already stored" (no duplicates).
+- Set tube time / pulse count dialogs: fresh GET tubeTime (117989 s) and GET tubePulseCount (28654) right before
+  opening, values shown correctly (user); Cancel sent no SET.
