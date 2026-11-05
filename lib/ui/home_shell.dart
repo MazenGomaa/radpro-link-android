@@ -29,6 +29,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+  final PageController _pager = PageController();
   late final DatalogImporter _importer = DatalogImporter(
     widget.device,
     widget.db,
@@ -36,8 +37,27 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    _pager.dispose();
     _importer.dispose();
     super.dispose();
+  }
+
+  bool _tapping = false;
+
+  Future<void> _goTo(int i) async {
+    setState(() => _tab = i);
+    // Live -> Controls passes History: don't flash its FAB on the way.
+    _tapping = true;
+    await _pager.animateToPage(
+      i,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutCubic,
+    );
+    _tapping = false;
+  }
+
+  void _onPageChanged(int i) {
+    if (!_tapping) setState(() => _tab = i);
   }
 
   @override
@@ -70,13 +90,18 @@ class _HomeShellState extends State<HomeShell> {
           ),
         ],
       ),
-      body: IndexedStack(index: _tab, children: pages),
+      // Swipe left/right between the tabs; pages keep their state.
+      body: PageView(
+        controller: _pager,
+        onPageChanged: _onPageChanged,
+        children: [for (final p in pages) _KeepAlive(child: p)],
+      ),
       floatingActionButton: _tab == 1
           ? DownloadFab(device: widget.device, importer: _importer)
           : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: _goTo,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.speed_outlined),
@@ -87,6 +112,26 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
     );
+  }
+}
+
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({required this.child});
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
 

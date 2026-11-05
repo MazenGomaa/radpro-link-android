@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app_version.dart';
 import '../datalog/datalog_importer.dart';
 import '../debug/debug_log.dart';
 import '../device/device_service.dart';
@@ -298,6 +299,13 @@ class ControlsScreen extends StatelessWidget {
               icon: const Icon(Icons.delete_forever_outlined),
               label: const Text('Erase the unit log'),
               onPressed: enabled ? () => _erase(context) : null,
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Rad Pro Link $appVersion',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AppColors.of(context).muted),
             ),
           ],
         );

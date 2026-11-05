@@ -20,9 +20,9 @@ logs its data, and shows it later. Nothing is decided yet beyond that: plan with
 
 ## Next session (start here)
 Plan `docs/plans/2026-11-04-rad-pro-link.md`: **all 6 tasks implemented** (ledger `docs/progress-ledger.md`, 80 tests).
-+6 tested, fixes in +7 (passed). +8 design pass passed. **+9 = repeated kick for datalog tails + floating messages (`docs/notes.md` 2026-11-05) sent,
-awaiting the user's report.** Still open from the APK 2 checklist: screen-off 10 min and replug during logging.
-Open firmware question: unit stores whole-hour zones only. Next APK = +10.
++6 tested, fixes in +7 (passed). +8 design pass passed. +9 = repeated kick + floating messages. **+10 = tab swipe, long-press delete,
+outlined Connect, version shown (`docs/notes.md` 2026-11-05) sent, awaiting report** (the 08:22 report came from the pre-+9 app). Still open from the APK 2 checklist: screen-off 10 min and replug during logging.
+Open firmware question: unit stores whole-hour zones only. Next APK = +11.
 
 Hard-won facts (details in `docs/notes.md`):
 - Test phone: Samsung test phone (arm64). Send only `app-arm64-v8a-release.apk`.
@@ -46,14 +46,14 @@ Plan execution ledger (what is done): `docs/progress-ledger.md`.
 | What the firmware actually accepts (source of truth) | `../radpro/platform.io/src/peripherals/comm.c` (`getTable`, `setTable`) |
 | UT334A build flags (which features are compiled in) | `../radpro/platform.io/platformio.ini`, section `[uni-t-ut334a]` |
 | Rad Pro user/reference manuals | `../radpro/docs/users-manual.md`, `../radpro/docs/reference-manual.md` |
-| USB serial hardware inside the unit (CH340G, wiring) | `../docs/ut334a-hardware.md` §7 |
+| USB serial hardware inside the unit (CH340G, wiring) | `../docs/ut334a-hardware.md` آ§7 |
 | Project log, OTG test result, 50 Hz hum usage rule | `../docs/ut334a-notes.md` (latest entries at the end) |
 | Port code (FM33 platform layer) | `../radpro/platform.io/src/fm33/` |
 
 ## Known facts (verified)
-- Link: phone USB-C to unit USB-C, plain C-to-C cable. Phone powers VBUS (unit has 5.1 kΩ CC). CH340G
+- Link: phone USB-C to unit USB-C, plain C-to-C cable. Phone powers VBUS (unit has 5.1 kخ© CC). CH340G
   USB serial, 115200 8N1, no flow control. Tested 2026-11-04 with "Serial USB Terminal" (Kai Morich):
-  detection, `GET deviceId` → `OK UNI-T UT334A;Rad Pro 3.1.2test2/en`, reads and replug all worked.
+  detection, `GET deviceId` â†’ `OK UNI-T UT334A;Rad Pro 3.1.2test2/en`, reads and replug all worked.
 - Requests and replies end in `\r\n`; replies start with `OK` or `ERROR`.
 - UART opens only while USB power is present; unplugging closes it.
 - GET (from `comm.c`): deviceId, devicePower, deviceBatteryVoltage, deviceTime, deviceTimeZone, tubeType,

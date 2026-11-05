@@ -154,6 +154,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
         items.add(_tile(s, g.unknownDate, list));
       }
     }
+    items.add(
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Text(
+          'Long-press a log to delete it.',
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: AppColors.of(context).muted),
+        ),
+      ),
+    );
     items.add(const SizedBox(height: 88)); // room above the FAB
     return ListView(children: items);
   }
@@ -202,62 +212,52 @@ class _HistoryScreenState extends State<HistoryScreen> {
     } else {
       trailing = '${fmtDose(avg / sens)} ${s.doseUnit.label}';
     }
-    return Dismissible(
+    // Left/right swipes change tabs (HomeShell), so delete is a long-press.
+    return ListTile(
       key: ValueKey(s.id),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        color: Theme.of(context).colorScheme.errorContainer,
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 24),
-        child: const Icon(Icons.delete_outline),
-      ),
-      confirmDismiss: (_) => _confirmDelete(s),
-      onDismissed: (_) async {
+      onLongPress: () async {
+        if (!await _confirmDelete(s)) return;
         await widget.db.deleteSession(s.id!);
         debugLog.add('HIST', 'deleted session ${s.id}');
-        setState(() => list.remove(s));
+        if (mounted) setState(() => list.remove(s));
       },
-      child: ListTile(
-        leading: Icon(
-          s.source == 'device'
-              ? Icons.memory_outlined
-              : Icons.phone_android_outlined,
-          color: c.muted,
-        ),
-        title: Text(
-          unknownDate ? fmtDateTime(s.startedAt) : fmtHm(s.startedAt),
-          style: unknownDate
-              ? text.titleMedium?.copyWith(color: c.muted)
-              : null,
-        ),
-        subtitle: Text(parts.join(', ')),
-        trailing: live
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.circle, size: 10, color: c.attention),
-                  const SizedBox(width: 6),
-                  const Text('Logging'),
-                ],
-              )
-            : (unknownDate
-                  ? Tooltip(
-                      message: 'Unit clock was wrong',
-                      child: Icon(
-                        Icons.warning_amber_outlined,
-                        color: c.attention,
-                      ),
-                    )
-                  : Text(trailing, style: text.titleSmall)),
-        onTap: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => SessionScreen(db: widget.db, session: s),
-            ),
-          );
-          _reload();
-        },
+      leading: Icon(
+        s.source == 'device'
+            ? Icons.memory_outlined
+            : Icons.phone_android_outlined,
+        color: c.muted,
       ),
+      title: Text(
+        unknownDate ? fmtDateTime(s.startedAt) : fmtHm(s.startedAt),
+        style: unknownDate ? text.titleMedium?.copyWith(color: c.muted) : null,
+      ),
+      subtitle: Text(parts.join(', ')),
+      trailing: live
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.circle, size: 10, color: c.attention),
+                const SizedBox(width: 6),
+                const Text('Logging'),
+              ],
+            )
+          : (unknownDate
+                ? Tooltip(
+                    message: 'Unit clock was wrong',
+                    child: Icon(
+                      Icons.warning_amber_outlined,
+                      color: c.attention,
+                    ),
+                  )
+                : Text(trailing, style: text.titleSmall)),
+      onTap: () async {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SessionScreen(db: widget.db, session: s),
+          ),
+        );
+        _reload();
+      },
     );
   }
 

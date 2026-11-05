@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:usb_serial/usb_serial.dart';
 
+import 'app_version.dart';
 import 'data/app_database.dart';
 import 'debug/debug_log.dart';
 import 'device/device_service.dart';
@@ -13,7 +14,7 @@ import 'ui/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final device = DeviceService(opener: UsbSerialTransport.openFirst);
-  debugLog.add('APP', 'started');
+  debugLog.add('APP', 'started, version $appVersion');
 
   final db = await AppDatabase.open();
   final closed = await db.closeDanglingSessions();

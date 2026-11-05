@@ -136,14 +136,17 @@ class LiveScreen extends StatelessWidget {
                   ? recorder.stop
                   : (connected ? () => _start(context) : null),
             ),
-            const SizedBox(height: 4),
-            Align(
-              child: TextButton(
-                onPressed: device.state == ConnState.connecting
-                    ? null
-                    : (connected ? device.disconnect : device.connect),
-                child: Text(connected ? 'Disconnect' : 'Connect'),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              icon: Icon(connected ? Icons.usb_off : Icons.usb),
+              label: Text(
+                device.state == ConnState.connecting
+                    ? 'Connecting'
+                    : (connected ? 'Disconnect' : 'Connect'),
               ),
+              onPressed: device.state == ConnState.connecting
+                  ? null
+                  : (connected ? device.disconnect : device.connect),
             ),
           ],
         );

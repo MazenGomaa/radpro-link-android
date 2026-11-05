@@ -113,3 +113,11 @@
 - User note: pop-up messages covered buttons at the bottom. User chose: floating, 3 s, swipe down to dismiss,
   bottom room on every screen; the Download button is now the shell's FAB so messages float above it.
 - The user did not re-download the old unit logs: session 23 is still the merged one (1261 readings).
+
+## 2026-11-05: report at 08:22 was from the old app; 1.0.0+10
+- Log 08:22 and screenshots show the pre-+9 app (log text kick reply dropped, no (kick N); full-width snackbar).
+  The +9 APK on the PC has the new strings. The 08:21:47 timeout is the same single-kick bug +9 fixes.
+  Asked the user to reinstall +9; +10 shows the version on Controls and in the first log line to tell builds apart.
+- User requests: Connect/Disconnect did not look like a button -> outlined full-width button with a USB icon
+  (user's choice). Swipe left/right to change tabs -> PageView in HomeShell (pages kept alive); History delete
+  moved from swipe to long-press + confirm (user's choice), with a hint line at the end of the list.
