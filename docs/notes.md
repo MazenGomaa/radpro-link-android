@@ -128,3 +128,6 @@
   4.1 s (34.3 kB), 1 new session / 18 records, 2014 already stored. No timeout: the repeated-kick fix works on the unit.
 - Sync pressed 3 times; one landed between poll commands and was queued in order (no clash).
 - One short connect -> disconnect -> connect at start (08:34:19, 1 s); recovered on its own. Cause unknown (not seen before).
+
+## 2026-11-05: APK 2 checklist closed
+- User: screen off 10 min while logging and unplug/replug during logging: "Both are fine".
