@@ -173,3 +173,8 @@
   (`radpro/platform.io/src/stm32/stm32_comm.c`); GMC-800 v1 a CH340; FS2011 an add-on adapter. Same protocol.
   Only the app's CH340-only filter (serial_transport.dart, main.dart, device_filter.xml) blocks them.
 - A looped adapter echoes the request, which the framer drops: it tests open/detect/IO/link loss, not a session.
+
+## 2026-11-08: task-by-task plan written (Parts 1 and 2)
+- Plan: `docs/plans/2026-11-08-multi-device-settings-picker.md` (10 tasks: Settings -> APK +12, Picker/profiles -> APK +13).
+- User chose scope "Parts 1 and 2 in order" (Bluetooth = Part 3, later) and confirmed the settings ranges table.
+- Execution method not chosen yet (Native recommended). No app code written this session.
