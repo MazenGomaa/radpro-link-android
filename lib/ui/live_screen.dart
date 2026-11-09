@@ -6,6 +6,7 @@ import '../logging/log_recorder.dart';
 import '../model/models.dart';
 import 'dose_unit_dialog.dart';
 import 'format.dart';
+import '../settings/settings_scope.dart';
 import 'theme.dart';
 
 /// Dose rate with about 3 significant digits: 0.073, 1.46, 12.3.
@@ -26,7 +27,11 @@ class LiveScreen extends StatelessWidget {
   final DatalogImporter importer;
 
   Future<void> _start(BuildContext context) async {
-    final unit = await pickDoseUnit(context, 'Dose unit for this log');
+    final unit = await pickDoseUnit(
+      context,
+      'Dose unit for this log',
+      preferred: SettingsScope.maybeOf(context)?.value.doseUnit,
+    );
     if (unit != null) await recorder.start(unit);
   }
 

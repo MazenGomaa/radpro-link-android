@@ -63,9 +63,9 @@ class DatalogImporter extends ChangeNotifier {
        clockValidFrom = clockValidFrom ?? AppSettings.defaults.clockValidFrom,
        futureSlack = futureSlack ?? AppSettings.defaults.futureSlack;
 
-  final int attempts;
-  final int clockValidFrom;
-  final Duration futureSlack;
+  int attempts;
+  int clockValidFrom;
+  Duration futureSlack;
 
   final DeviceService _device;
   final AppDatabase _db;

@@ -8,12 +8,19 @@ import 'device/device_service.dart';
 import 'device/serial_transport.dart';
 import 'logging/foreground_service.dart';
 import 'logging/log_recorder.dart';
+import 'settings/settings_scope.dart';
+import 'settings/settings_store.dart';
 import 'ui/home_shell.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final device = DeviceService(opener: UsbSerialTransport.openFirst);
+  final settings = await SettingsStore.load();
+  debugLog.capacity = settings.value.logLength;
+  final device = DeviceService(
+    opener: UsbSerialTransport.openFirst,
+    settings: () => settings.value,
+  );
   debugLog.add('APP', 'started, version $appVersion');
 
   final db = await AppDatabase.open();
@@ -29,13 +36,18 @@ Future<void> main() async {
     final vid = e.device?.vid;
     if (vid != null && vid != UsbSerialTransport.ch340Vid) return;
     if (e.event == UsbEvent.ACTION_USB_ATTACHED) {
-      device.connect();
+      if (settings.value.autoConnectOnAttach) device.connect();
     } else if (e.event == UsbEvent.ACTION_USB_DETACHED) {
       device.disconnect();
     }
   });
 
-  runApp(RadProLinkApp(device: device, recorder: recorder, db: db));
+  runApp(
+    SettingsScope(
+      store: settings,
+      child: RadProLinkApp(device: device, recorder: recorder, db: db),
+    ),
+  );
   device.connect(); // device may already be attached at launch
 }
 

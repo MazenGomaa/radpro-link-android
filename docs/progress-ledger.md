@@ -38,3 +38,5 @@ Task 1 Ruling: AppSettings.defaults is `static final` (not const) and per-key ch
 Task 1: complete (flutter test -> 135/135 pass, flutter analyze clean)
 Task 2 Ruling: DeviceService's settings callback is optional (defaults to AppSettings.defaults) and DatalogImporter takes optional attempts/clockValidFrom/futureSlack defaulting to AppSettings.defaults; main.dart/home_shell/LogRecorder pass the live values from the SettingsStore in Task 3 (where the store is loaded) — cost if wrong: none.
 Task 2: complete (flutter test -> 141/141 pass, flutter analyze clean)
+Task 3 Ruling: baud is a number field (1200..3000000) instead of list+custom; reset confirm via dialog; SettingsScope (InheritedNotifier) carries the store to screens (dose-unit dialog lists the default first, HomeShell pushes importer/recorder values) — cost if wrong: none.
+Task 3: complete (flutter test -> 148/148 pass, analyze clean); APK 1.0.0+12 (arm64 19.3 MB) sent, awaiting user log

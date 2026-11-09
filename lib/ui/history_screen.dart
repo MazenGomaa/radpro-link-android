@@ -11,6 +11,7 @@ import 'dose_unit_dialog.dart';
 import 'format.dart';
 import 'live_screen.dart' show fmtDose;
 import 'session_screen.dart';
+import '../settings/settings_scope.dart';
 import 'theme.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -319,6 +320,7 @@ class DownloadFab extends StatelessWidget {
     final unit = await pickDoseUnit(
       context,
       'Dose unit for the downloaded logs',
+      preferred: SettingsScope.maybeOf(context)?.value.doseUnit,
     );
     if (unit == null || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);

@@ -5,9 +5,11 @@ import '../datalog/datalog_importer.dart';
 import '../debug/debug_log_screen.dart';
 import '../device/device_service.dart';
 import '../logging/log_recorder.dart';
+import '../settings/settings_scope.dart';
 import 'controls_screen.dart';
 import 'history_screen.dart';
 import 'live_screen.dart';
+import 'settings_screen.dart';
 import 'theme.dart';
 
 /// App bar (with the debug-log button) + bottom navigation.
@@ -34,6 +36,18 @@ class _HomeShellState extends State<HomeShell> {
     widget.device,
     widget.db,
   );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final s = SettingsScope.maybeOf(context)?.value;
+    if (s != null) {
+      _importer.attempts = s.datalogAttempts;
+      _importer.clockValidFrom = s.clockValidFrom;
+      _importer.futureSlack = s.futureSlack;
+      widget.recorder.staleAfter = s.staleAfter;
+    }
+  }
 
   @override
   void dispose() {
@@ -81,6 +95,19 @@ class _HomeShellState extends State<HomeShell> {
         title: const Text('Rad Pro Link'),
         actions: [
           _ConnectionBadge(device: widget.device),
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () {
+              final store = SettingsScope.maybeOf(context);
+              if (store == null) return;
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SettingsScreen(store: store),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: 'Debug log',
             icon: const Icon(Icons.bug_report_outlined),

@@ -21,7 +21,7 @@ class LogRecorder extends ChangeNotifier {
 
   /// No reading for this long while logging: the notification says the unit
   /// is not connected (instead of a count that silently stops).
-  final Duration staleAfter;
+  Duration staleAfter;
   Timer? _staleTimer;
   bool _stale = false;
 
