@@ -14,6 +14,18 @@ String fmtDose(double v) => v < 1
     ? v.toStringAsFixed(3)
     : (v < 10 ? v.toStringAsFixed(2) : v.toStringAsFixed(1));
 
+/// Tube line under the readouts. Leaves out what the unit answered ERROR to
+/// ([absent]); null when it has neither.
+String? tubeLine(String? type, double? sens, Set<String> absent) {
+  final noType = absent.contains('tubeType');
+  final noSens = absent.contains('tubeSensitivity');
+  final sensText = sens != null ? '$sens cpm per µSv/h' : 'sensitivity --';
+  if (noType && noSens) return null;
+  if (noType) return sens != null ? 'Sensitivity $sensText' : 'Sensitivity --';
+  if (type == null) return 'Tube --';
+  return noSens ? 'Tube $type' : 'Tube $type, $sensText';
+}
+
 class LiveScreen extends StatelessWidget {
   const LiveScreen({
     super.key,
@@ -122,14 +134,11 @@ class LiveScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Text(
-              device.tubeType == null
-                  ? 'Tube --'
-                  : 'Tube ${device.tubeType}, '
-                        '${sens != null ? '$sens cpm per µSv/h' : 'sensitivity --'}',
-              style: text.bodyMedium?.copyWith(color: c.muted),
-            ),
+            if (tubeLine(device.tubeType, sens, device.unsupported)
+                case final line?) ...[
+              const SizedBox(height: 12),
+              Text(line, style: text.bodyMedium?.copyWith(color: c.muted)),
+            ],
             const SizedBox(height: 32),
             if (recorder.recording) _recordingBanner(context),
             FilledButton.icon(

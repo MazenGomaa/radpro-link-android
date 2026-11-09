@@ -248,6 +248,7 @@ class ControlsScreen extends StatelessWidget {
             ? clockDiffSeconds(r!.deviceTime!, r.phoneTime)
             : null;
         final tz = device.timeZone;
+        final absent = device.unsupported;
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, messageRoom),
           children: [
@@ -259,25 +260,28 @@ class ControlsScreen extends StatelessWidget {
                     _row('Hardware', info?.hardware ?? '--'),
                     _row('Software', info?.software ?? '--'),
                     _row('UID', info?.uid ?? '--'),
-                    _row('Tube', device.tubeType ?? '--'),
-                    _row(
-                      'Sensitivity',
-                      device.sensitivity != null
-                          ? '${device.sensitivity} cpm/(µSv/h)'
-                          : '--',
-                    ),
+                    if (!absent.contains('tubeType'))
+                      _row('Tube', device.tubeType ?? '--'),
+                    if (!absent.contains('tubeSensitivity'))
+                      _row(
+                        'Sensitivity',
+                        device.sensitivity != null
+                            ? '${device.sensitivity} cpm/(µSv/h)'
+                            : '--',
+                      ),
                     _row(
                       'Power',
                       device.poweredOn == null
                           ? '--'
                           : (device.poweredOn! ? 'on' : 'off'),
                     ),
-                    _row(
-                      'Unit time zone',
-                      tz == null
-                          ? '--'
-                          : 'UTC${tz >= 0 ? '+' : ''}${tz.toStringAsFixed(0)}',
-                    ),
+                    if (!absent.contains('deviceTimeZone'))
+                      _row(
+                        'Unit time zone',
+                        tz == null
+                            ? '--'
+                            : 'UTC${tz >= 0 ? '+' : ''}${tz.toStringAsFixed(0)}',
+                      ),
                     _row(
                       'Unit clock (UTC)',
                       connected && r?.deviceTime != null

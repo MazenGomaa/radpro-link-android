@@ -19,7 +19,7 @@ enum SyncResult { ok, timeRefused, zoneRefused }
 
 class DeviceService extends ChangeNotifier implements ReadingSource {
   DeviceService({required this.opener, AppSettings Function()? settings})
-      : _settingsOf = settings ?? (() => AppSettings.defaults);
+    : _settingsOf = settings ?? (() => AppSettings.defaults);
 
   final Opener opener;
   final AppSettings Function() _settingsOf;
@@ -42,6 +42,7 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
   bool? _poweredOn;
   double? _timeZone;
   LiveReading? _latest;
+  final Set<String> _unsupported = {};
   RadProClient? _client;
   SerialTransport? _transport;
   Timer? _timer;
@@ -68,6 +69,10 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
   bool? get poweredOn => _poweredOn;
   double? get timeZone => _timeZone;
   LiveReading? get latest => _latest;
+
+  /// GET names the connected device answered ERROR to at connect (it does
+  /// not have them): the UI hides those fields. Cleared on disconnect.
+  Set<String> get unsupported => Set.unmodifiable(_unsupported);
   @override
   Stream<LiveReading> get readings => _readings.stream;
   RadProClient? get client => _client;
@@ -138,7 +143,7 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
 
   Future<String> _get(RadProClient c, String name) async {
     final r = await c.request('GET $name');
-    if (!r.ok) throw StateError('ERROR reply to GET $name');
+    if (!r.ok) throw _ErrorReply(name);
     return r.value;
   }
 
@@ -161,6 +166,10 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
         apply(v);
       } on RadProClosed {
         rethrowClosed();
+      } on _ErrorReply {
+        // The device does not have this value: not a link failure.
+        _unsupported.add(name);
+        debugLog.add('INFO', 'device has no $name (ERROR reply), field hidden');
       } catch (e) {
         debugLog.add('ERR', 'initial GET $name: $e');
       }
@@ -283,6 +292,7 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
     _poweredOn = null;
     _timeZone = null;
     _latest = null;
+    _unsupported.clear();
     c?.dispose();
     try {
       await t?.close();
@@ -424,3 +434,13 @@ int clockDiffSeconds(int deviceTime, DateTime phone) =>
     ((deviceTime * 1000 - phone.millisecondsSinceEpoch) / 1000).round();
 
 class _Closed implements Exception {}
+
+/// The device answered ERROR to a GET.
+class _ErrorReply implements Exception {
+  _ErrorReply(this.name);
+
+  final String name;
+
+  @override
+  String toString() => 'ERROR reply to GET $name';
+}

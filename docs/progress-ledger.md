@@ -49,3 +49,5 @@ Task 4 Ruling: profile JSON uses the Settings keys and validates through the sam
 Task 4: complete (flutter test -> 159/159 pass, analyze clean)
 Task 5 Ruling: UsbDeviceRef.matches accepts a missing serial on one side (Android hides the serial until permission is granted); refs gain toJson/fromJson + idText for the registry/picker; interim main.dart opens list().first with presetFor and drops the CH340 vid filter until Task 8 (no APK in between) — cost if wrong: none.
 Task 5: complete (flutter test -> 166/166 pass, analyze clean)
+Task 6 Ruling: widget tests cover the Controls rows (Tube, Sensitivity, Unit time zone); the Live tube line is a pure function tubeLine() tested directly (LiveScreen needs recorder+db) — cost if wrong: none.
+Task 6: complete (flutter test -> 172/172 pass, analyze clean)

@@ -276,4 +276,53 @@ void main() {
       s.disconnect();
     });
   });
+
+  group('ERROR means absent', () {
+    test('ERROR to GET tubeType: unsupported, no retry, link stays up', () {
+      fakeAsync((async) {
+        final t = FakeTransport(
+          handler: (r) => r == 'GET tubeType' ? 'ERROR' : healthyUnit(r),
+        );
+        final s = DeviceService(opener: (_) async => t);
+        s.connect();
+        async.flushMicrotasks();
+        expect(s.state, ConnState.connected);
+        expect(s.unsupported, {'tubeType'});
+        expect(s.tubeType, isNull);
+        expect(t.sent.where((r) => r == 'GET tubeType').length, 1);
+        async.elapse(const Duration(seconds: 2));
+        expect(s.state, ConnState.connected);
+        s.disconnect();
+      });
+    });
+
+    test('timeout on GET tubeType does not mark it unsupported', () {
+      fakeAsync((async) {
+        final t = FakeTransport(
+          handler: (r) => r == 'GET tubeType' ? null : healthyUnit(r),
+        );
+        final s = DeviceService(opener: (_) async => t);
+        s.connect();
+        async.elapse(const Duration(seconds: 20));
+        expect(s.unsupported, isEmpty);
+        s.disconnect();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('unsupported is cleared on disconnect', () {
+      fakeAsync((async) {
+        final t = FakeTransport(
+          handler: (r) => r == 'GET deviceTimeZone' ? 'ERROR' : healthyUnit(r),
+        );
+        final s = DeviceService(opener: (_) async => t);
+        s.connect();
+        async.flushMicrotasks();
+        expect(s.unsupported, {'deviceTimeZone'});
+        s.disconnect();
+        async.flushMicrotasks();
+        expect(s.unsupported, isEmpty);
+      });
+    });
+  });
 }

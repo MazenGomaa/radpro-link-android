@@ -187,3 +187,8 @@
 
 ## 2026-11-09: APK 1.0.0+13 (redesigned Settings) tested by the user: all fine
 - Sub-pages per group, edit dialog with Save/Cancel, "Saved. Applies on the next connect". Part 1 done.
+
+## 2026-11-09: ERROR means absent (plan Task 6)
+- An ERROR reply to a GET at connect (tubeType, tubeSensitivity, deviceTimeZone, ...) marks the field unsupported: hidden in
+  the UI, logged as INFO, not retried, link not failed. The five polling GETs (tubeRate, tubePulseCount, deviceBatteryVoltage,
+  deviceTime, devicePower) stay required: a device without them is out of scope (3 failed polls -> reconnect as before).
