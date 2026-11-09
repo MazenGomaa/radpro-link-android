@@ -77,6 +77,9 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
   Stream<LiveReading> get readings => _readings.stream;
   RadProClient? get client => _client;
 
+  /// The device of the open link (null when none is open or unknown).
+  UsbDeviceRef? get currentRef => _transport?.device;
+
   /// True while waiting to reconnect after a link failure.
   bool get reconnecting => _retrying;
 
@@ -116,13 +119,15 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
       if (_retrying) _scheduleReconnect();
       return;
     }
+    // Kick behaviour is per device (its profile); timing stays global.
+    final p = t.profile;
     final client = RadProClient(
       t,
       inactivityTimeout: _settings.replyTimeout,
       settleAfterTimeout: _settings.settleAfterTimeout,
-      kickEnabled: _settings.kickEnabled,
-      kickAfter: _settings.kickAfter,
-      kickCommand: _settings.kickCommand,
+      kickEnabled: p?.kickEnabled ?? _settings.kickEnabled,
+      kickAfter: p?.kickAfter ?? _settings.kickAfter,
+      kickCommand: p?.kickCommand ?? _settings.kickCommand,
       kickCollect: _settings.kickCollect,
       kickSettle: _settings.kickSettle,
       maxKicks: _settings.maxKicks,

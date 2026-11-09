@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:radprolink/device/connection_profile.dart';
 import 'package:radprolink/device/serial_transport.dart';
 
 /// Scriptable transport: [handler] maps a request line to a reply line
@@ -10,6 +11,12 @@ class FakeTransport implements SerialTransport {
   FakeTransport({this.handler, this.holdFullPackets = false});
 
   final bool holdFullPackets;
+
+  @override
+  UsbDeviceRef? device;
+
+  @override
+  ConnectionProfile? profile;
   final List<int> _held = [];
 
   String? Function(String request)? handler;

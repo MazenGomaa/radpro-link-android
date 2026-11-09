@@ -8,6 +8,12 @@ import '../settings/app_settings.dart';
 import 'connection_profile.dart';
 
 abstract class SerialTransport {
+  /// The device this link was opened to, when known.
+  UsbDeviceRef? get device;
+
+  /// The profile it was opened with; null = the Settings values.
+  ConnectionProfile? get profile;
+
   Stream<Uint8List> get input;
   Future<void> write(Uint8List data);
   Future<void> close();
@@ -105,9 +111,15 @@ int usbDataBits(int n) => switch (n) {
     };
 
 class UsbSerialTransport implements SerialTransport {
-  UsbSerialTransport._(this._port);
+  UsbSerialTransport._(this._port, this.device, this.profile);
 
   final UsbPort _port;
+
+  @override
+  final UsbDeviceRef device;
+
+  @override
+  final ConnectionProfile profile;
 
   /// Every USB device the serial plugin sees (no VID filter), one debug line
   /// each.
@@ -153,7 +165,7 @@ class UsbSerialTransport implements SerialTransport {
         usbStopBits(p.stopBits), usbParity(p.parity));
     await port.setFlowControl(UsbPort.FLOW_CONTROL_OFF);
     debugLog.add('USB', 'opened ${ref.idText} $p');
-    return UsbSerialTransport._(port);
+    return UsbSerialTransport._(port, ref, p);
   }
 
   @override

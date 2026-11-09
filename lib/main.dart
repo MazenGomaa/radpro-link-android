@@ -4,9 +4,8 @@ import 'package:usb_serial/usb_serial.dart';
 import 'app_version.dart';
 import 'data/app_database.dart';
 import 'debug/debug_log.dart';
-import 'device/connection_profile.dart';
+import 'device/device_registry.dart';
 import 'device/device_service.dart';
-import 'device/serial_transport.dart';
 import 'logging/foreground_service.dart';
 import 'logging/log_recorder.dart';
 import 'settings/settings_scope.dart';
@@ -17,17 +16,10 @@ import 'ui/theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = await SettingsStore.load();
+  final registry = await DeviceRegistry.load();
   debugLog.capacity = settings.value.logLength;
   final device = DeviceService(
-    // Interim (Task 5): first listed device, preset profile. Task 7 picks
-    // the remembered device through the registry.
-    opener: (s) async {
-      final refs = await UsbSerialTransport.list();
-      if (refs.isEmpty) return null;
-      final r = refs.first;
-      return UsbSerialTransport.open(
-          r, presetFor(vid: r.vid, pid: r.pid, settings: s));
-    },
+    opener: usbOpener(registry: registry),
     settings: () => settings.value,
   );
   debugLog.add('APP', 'started, version $appVersion');

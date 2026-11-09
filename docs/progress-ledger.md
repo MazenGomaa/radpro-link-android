@@ -51,3 +51,5 @@ Task 5 Ruling: UsbDeviceRef.matches accepts a missing serial on one side (Androi
 Task 5: complete (flutter test -> 166/166 pass, analyze clean)
 Task 6 Ruling: widget tests cover the Controls rows (Tube, Sensitivity, Unit time zone); the Live tube line is a pure function tubeLine() tested directly (LiveScreen needs recorder+db) — cost if wrong: none.
 Task 6: complete (flutter test -> 172/172 pass, analyze clean)
+Task 7 Ruling: the opened link carries its device and profile (SerialTransport.device/.profile getters; FakeTransport has settable fields) instead of a new opener return type, so the 40+ existing `opener: (_) async => t` tests stay; kick on/after/command come from the profile, kick collect/settle/max and timeouts stay global; opener composition is usbOpener(registry, lister, open) in device_registry.dart (testable with fakes); Bluetooth type -> USB not opened (logged); profiles stored as JSON under device.profile.<key> with the ref, so Settings can list them — cost if wrong: none.
+Task 7: complete (flutter test -> 185/185 pass, analyze clean)

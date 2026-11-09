@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:radprolink/settings/app_settings.dart';
+import 'package:radprolink/device/connection_profile.dart';
 import 'package:radprolink/device/device_service.dart';
+import 'package:radprolink/device/serial_transport.dart';
 import 'package:radprolink/model/models.dart';
 import 'package:radprolink/protocol/replies.dart';
 
@@ -323,6 +325,24 @@ void main() {
         async.flushMicrotasks();
         expect(s.unsupported, isEmpty);
       });
+    });
+  });
+
+  test('currentRef and kick come from the opened link (profile)', () {
+    fakeAsync((async) {
+      const ref = UsbDeviceRef(vid: 0x0483, pid: 0x5740, name: 'x');
+      final t = FakeTransport(handler: healthyUnit, holdFullPackets: true)
+        ..device = ref
+        ..profile = ConnectionProfile.fromSettings(AppSettings.defaults)
+            .copyWith(kickEnabled: false);
+      final s = DeviceService(opener: (_) async => t);
+      s.connect();
+      async.elapse(const Duration(seconds: 1));
+      expect(s.currentRef!.key, ref.key);
+      expect(s.client!.kickEnabled, isFalse);
+      s.disconnect();
+      async.flushMicrotasks();
+      expect(s.currentRef, isNull);
     });
   });
 }
