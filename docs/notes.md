@@ -192,3 +192,10 @@
 - An ERROR reply to a GET at connect (tubeType, tubeSensitivity, deviceTimeZone, ...) marks the field unsupported: hidden in
   the UI, logged as INFO, not retried, link not failed. The five polling GETs (tubeRate, tubePulseCount, deviceBatteryVoltage,
   deviceTime, devicePower) stay required: a device without them is out of scope (3 failed polls -> reconnect as before).
+
+## 2026-11-09: APK 1.0.0+14 (picker, profiles) first log
+- Connects at start (nothing remembered -> first device), opened `1A86:7523 115200 8N1 kick=on` (CH340 preset), kick
+  flushes deviceId, polls 1 s, time sync OK, 3 datalog downloads (267 added, then 0 new). User found no Forget button:
+  the picker was never used to tap a device (Forget shows only on the remembered one); the UI did not say so.
+- +15: hint "Tap a device to remember it and connect." under the list; `PICK remembered/forgot` debug lines.
+  User tests +15 in the next session (checklist in CLAUDE.md).

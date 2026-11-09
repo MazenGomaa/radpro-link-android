@@ -15,19 +15,25 @@ logs its data, and shows it later. Nothing is decided yet beyond that: plan with
    (protocol, firmware) but never written.
 
 ## Plan and log
-- Current plan: `docs/plans/2026-11-08-multi-device-settings-picker.md` (spec: `2026-11-05-devices-bluetooth-settings.md`).
+- Current plan: `docs/plans/2026-11-08-multi-device-settings-picker.md` (spec: `2026-11-05-devices-bluetooth-settings.md`), Tasks 1-9 done.
 - Done plan: `docs/plans/2026-11-04-rad-pro-link.md` (Rad Pro Link, `com.mazengomaa.radprolink`, 1.0.0+11).
 - App decisions and APK test results: `docs/notes.md` (dated).
 
 ## Next session (start here)
-Task plan `docs/plans/2026-11-08-multi-device-settings-picker.md` is **written and approved (ranges confirmed
-2026-11-08), not started**. Scope: Settings (APK +12) then Picker/profiles (+13); Bluetooth (+14) is later.
-First ask the user: Native or Subagent-driven execution (Native recommended). Then run the plan task by task,
-stop after each APK for the user's log. Parent spec: `docs/plans/2026-11-05-devices-bluetooth-settings.md`.
-No hardcoded values; must work on other phones. Previous plan: all 6 tasks done, +11 passed (125 tests). Unanswered offers: replace the unit UID published in a
-test/notes; push ea91926+ to the public repo. Public repo: github.com/MazenGomaa/radpro-link-android
-(app-only history via `git subtree split --prefix=android-app`). Open firmware items (fork, need "erase it"):
-whole-hour zones only; `stopDatalogRead()` on unplug (review #6). Next APK = +12 (Settings).
+Plan `docs/plans/2026-11-08-multi-device-settings-picker.md` (Native execution, on main): **Tasks 1-9 done**,
+Settings accepted (+12 log, +13 "all fine"). **APK 1.0.0+15 sent 2026-11-09, user tests it next session:**
+1. Picker (tap the status top right) lists `1A86:7523`; tap it -> "Remembered" + Forget; hint line under the list
+   ("Tap a device to remember it and connect."); log shows `PICK remembered 1A86:7523 ...`.
+2. Unplug/replug -> reconnects to the same unit (`USB event -> connect`). 3. Forget (`PICK forgot`), pick again.
+4. Bluetooth segment shows "coming in the next version", back to USB. 5. Hub/other USB device: link stays.
+6. Optional: looped FTDI listed, opens, requests time out cleanly. 7. Settings > Device profiles: edit, Reset to preset.
+After the log: notes entry, then Task 10 is mostly done (README/CLAUDE updated 2026-11-09; check), then the final
+whole-branch review (self-review unless the user asks for a subagent), rulings list to the user. Then Part 3 Bluetooth.
+Ledger: `docs/progress-ledger.md` (all rulings). +14 log: picker never used (no Forget seen) -> hint + PICK logs in +15.
+Unanswered offers: replace the unit UID published in a test/notes; push to the public repo
+github.com/MazenGomaa/radpro-link-android (app-only history via `git subtree split --prefix=android-app`; not pushed
+since ea91926). Open firmware items (fork, need "erase it"): whole-hour zones only; `stopDatalogRead()` on unplug.
+Next APK = +16.
 
 Hard-won facts (details in `docs/notes.md`):
 - Test phone: Samsung test phone (arm64). Send only `app-arm64-v8a-release.apk`.

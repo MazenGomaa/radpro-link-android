@@ -8,9 +8,17 @@ It was built for one modified unit: a UT334A with the Rad Pro port from
 [radpro-ut334a](https://github.com/MazenGomaa/radpro-ut334a) and a CH340G USB serial chip added inside on
 the USB-C port. The stock UT334A has no data link, so the app won't work with it as sold.
 
-**Other Rad Pro devices:** not supported yet. The app only opens a CH340 USB serial chip (vendor ID
-0x1a86); Rad Pro devices that use the processor's built-in USB (CDC) are not recognised. The protocol is the
-same, so support mainly needs a wider USB filter, but only the UT334A with Rad Pro 3.1.2 has been tested.
+**Other Rad Pro devices:** the app lists any USB serial device and speaks the same Rad Pro protocol, so
+other Rad Pro devices should work, but only the UT334A with Rad Pro 3.1.2 has been tested.
+
+| Device | Link to the phone | USB id | Status |
+|---|---|---|---|
+| UNI-T UT334A (Rad Pro fork) | CH340G added inside | 1A86:7523 | Tested |
+| GQ GMC-800 (v1) | CH340 | 1A86:7523 | Untested |
+| GQ GMC-800 v2, FNIRSI GC-01 / GC-03, Bosean FS-600 / FS-1000 / FS-5000 | Processor's own USB serial (CDC) | 0483:5740 | Untested |
+| FS2011 | USB serial adapter (FTDI, CP210x, PL2303, ...) | the adapter's | Untested |
+
+Bluetooth is planned, not built yet.
 
 ## What it does
 
@@ -25,12 +33,22 @@ same, so support mainly needs a wider USB filter, but only the UT334A with Rad P
   a zoomable chart, average / maximum / total dose, and CSV export. Long-press a log to delete it.
 - **Controls:** set the unit clock and time zone to the phone's time, turn the unit on or off, set tube
   time and pulse count, and erase the unit log (asks for confirmation first).
+- **Device picker:** tap the connection status in the top bar to choose USB or Bluetooth and pick a USB
+  device. The app remembers the device you tap and connects only to it (Forget clears it); with nothing
+  remembered it connects to the first USB device it finds. Other USB devices coming and going (hub,
+  keyboard) do not drop the link.
+- **Settings** (gear icon): line settings, polling, timeouts and the kick, logging, datalog import,
+  debug log length and the default dose unit, each checked against its allowed range. Changes apply on the
+  next connect. Each device also keeps its own profile (baud, data bits, parity, stop bits, DTR/RTS, kick),
+  starting from a preset by USB id: kick on for CH340, off for STM32 CDC.
+- Fields the device answers `ERROR` to (tube type, sensitivity, time zone) are hidden.
 - **Debug log:** every serial command and reply, with a Copy button (bug icon in the top bar).
 
 ## Hardware and connection
 
 - A phone with USB OTG, and a plain USB-C to USB-C cable. The phone powers the unit's serial chip.
-- 115200 baud, 8N1, no flow control. Commands and replies follow the Rad Pro
+- 115200 baud, 8N1, no flow control by default (changeable in Settings and per device). Commands and
+  replies follow the Rad Pro
   [communication protocol](https://github.com/Gissio/radpro/blob/main/docs/comm.md).
 - The CH340 holds back a reply whose length is an exact multiple of its 32-byte packet size until more
   data arrives. When a reply stalls, the app sends a short "kick" query (`GET devicePower`) to flush it,
@@ -57,7 +75,8 @@ before publishing them anywhere.
 | Folder | Contents |
 |---|---|
 | `lib/protocol/` | Line framing, reply parsing, datalog parser |
-| `lib/device/` | USB serial transport, request client (timeouts, CH340 kick), device service and polling |
+| `lib/device/` | USB serial transport, request client (timeouts, CH340 kick), device service and polling, device registry, profiles, attach policy |
+| `lib/settings/` | Setting specs and ranges, settings snapshot and store (shared_preferences) |
 | `lib/logging/` | Phone log recorder and the Android foreground service |
 | `lib/datalog/` | Unit log download and import |
 | `lib/data/` | SQLite database (sqflite) |
