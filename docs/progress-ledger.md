@@ -47,3 +47,5 @@ Task 3 (follow-up): flutter test -> 152/152 pass, analyze clean; APK 1.0.0+13 se
 Task 3 (follow-up): APK +13 ACCEPTED by user 2026-11-09 ("All fine"). Part 1 done; starting Part 2 (Task 4).
 Task 4 Ruling: profile JSON uses the Settings keys and validates through the same SettingSpecs (new SettingSpec.accept returns null on bad input); fromJson takes a fallback profile per key; profile also has withValue/valueOf for the shared edit UI (Task 9) — cost if wrong: none.
 Task 4: complete (flutter test -> 159/159 pass, analyze clean)
+Task 5 Ruling: UsbDeviceRef.matches accepts a missing serial on one side (Android hides the serial until permission is granted); refs gain toJson/fromJson + idText for the registry/picker; interim main.dart opens list().first with presetFor and drops the CH340 vid filter until Task 8 (no APK in between) — cost if wrong: none.
+Task 5: complete (flutter test -> 166/166 pass, analyze clean)

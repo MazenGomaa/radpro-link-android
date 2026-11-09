@@ -4,6 +4,7 @@ import 'package:usb_serial/usb_serial.dart';
 import 'app_version.dart';
 import 'data/app_database.dart';
 import 'debug/debug_log.dart';
+import 'device/connection_profile.dart';
 import 'device/device_service.dart';
 import 'device/serial_transport.dart';
 import 'logging/foreground_service.dart';
@@ -18,7 +19,15 @@ Future<void> main() async {
   final settings = await SettingsStore.load();
   debugLog.capacity = settings.value.logLength;
   final device = DeviceService(
-    opener: UsbSerialTransport.openFirst,
+    // Interim (Task 5): first listed device, preset profile. Task 7 picks
+    // the remembered device through the registry.
+    opener: (s) async {
+      final refs = await UsbSerialTransport.list();
+      if (refs.isEmpty) return null;
+      final r = refs.first;
+      return UsbSerialTransport.open(
+          r, presetFor(vid: r.vid, pid: r.pid, settings: s));
+    },
     settings: () => settings.value,
   );
   debugLog.add('APP', 'started, version $appVersion');
@@ -31,10 +40,7 @@ Future<void> main() async {
 
   UsbSerial.usbEventStream?.listen((e) {
     debugLog.add('USB', 'event ${e.event} ${e.device}');
-    // Only the unit's CH340 matters; another USB device coming or going
-    // (hub port, keyboard) must not drop the link.
-    final vid = e.device?.vid;
-    if (vid != null && vid != UsbSerialTransport.ch340Vid) return;
+    // Interim (Task 5): attach policy with the remembered device in Task 8.
     if (e.event == UsbEvent.ACTION_USB_ATTACHED) {
       if (settings.value.autoConnectOnAttach) device.connect();
     } else if (e.event == UsbEvent.ACTION_USB_DETACHED) {
