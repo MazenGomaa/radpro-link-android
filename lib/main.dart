@@ -4,8 +4,10 @@ import 'package:usb_serial/usb_serial.dart';
 import 'app_version.dart';
 import 'data/app_database.dart';
 import 'debug/debug_log.dart';
+import 'device/attach_policy.dart';
 import 'device/device_registry.dart';
 import 'device/device_service.dart';
+import 'device/serial_transport.dart';
 import 'logging/foreground_service.dart';
 import 'logging/log_recorder.dart';
 import 'settings/settings_scope.dart';
@@ -32,11 +34,22 @@ Future<void> main() async {
 
   UsbSerial.usbEventStream?.listen((e) {
     debugLog.add('USB', 'event ${e.event} ${e.device}');
-    // Interim (Task 5): attach policy with the remembered device in Task 8.
-    if (e.event == UsbEvent.ACTION_USB_ATTACHED) {
-      if (settings.value.autoConnectOnAttach) device.connect();
-    } else if (e.event == UsbEvent.ACTION_USB_DETACHED) {
-      device.disconnect();
+    final d = e.device;
+    final action = attachPolicy(
+      kind: kindOf(e.event),
+      eventDevice: d == null ? null : UsbDeviceRef.of(d),
+      remembered: registry.remembered,
+      open: device.currentRef,
+      autoConnect: settings.value.autoConnectOnAttach,
+    );
+    debugLog.add('USB', 'event -> ${action.name}');
+    switch (action) {
+      case AttachAction.connect:
+        device.connect();
+      case AttachAction.disconnect:
+        device.disconnect();
+      case AttachAction.ignore:
+        break;
     }
   });
 
