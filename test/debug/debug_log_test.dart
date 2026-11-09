@@ -11,6 +11,18 @@ void main() {
     expect(l.lines.length, 3);
     expect(l.lines.first, endsWith('T line3'));
   });
+  test('capacity change trims immediately', () {
+    final l = DebugLog(capacity: 10);
+    for (var i = 1; i <= 8; i++) {
+      l.add('T', 'line$i');
+    }
+    var notified = 0;
+    l.addListener(() => notified++);
+    l.capacity = 3;
+    expect(l.lines.length, 3);
+    expect(l.lines.first, endsWith('T line6'));
+    expect(notified, 1);
+  });
   test('line format', () {
     final l = DebugLog();
     l.add('TX', 'GET deviceId');

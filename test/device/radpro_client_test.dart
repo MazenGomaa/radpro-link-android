@@ -296,4 +296,34 @@ void main() {
       c.dispose();
     });
   });
+
+  test('kickEnabled false sends no kick after 5 s of silence (only a timeout)',
+      () {
+    fakeAsync((async) {
+      final t = FakeTransport(holdFullPackets: true, handler: (_) => null);
+      final c = RadProClient(t, kickEnabled: false);
+      Object? err;
+      c.request('GET a').then((_) {}, onError: (Object e) {
+        err = e;
+      });
+      async.elapse(const Duration(seconds: 5));
+      expect(t.sent, ['GET a']);
+      expect(err, isA<RadProTimeout>());
+    });
+  });
+
+  test('maxKicks 2 stops after 2 kicks', () {
+    fakeAsync((async) {
+      final t = FakeTransport(handler: (_) => null);
+      final c = RadProClient(t,
+          maxKicks: 2, inactivityTimeout: const Duration(seconds: 30));
+      c.request('GET a').then((_) {}, onError: (_) {});
+      // A kick only repeats while bytes keep arriving: feed noise bytes.
+      for (var i = 0; i < 6; i++) {
+        t.emit([65]);
+        async.elapse(const Duration(milliseconds: 600));
+      }
+      expect(t.sent.where((r) => r == 'GET devicePower').length, 2);
+    });
+  });
 }

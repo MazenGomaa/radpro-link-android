@@ -6,8 +6,11 @@ import '../debug/debug_log.dart';
 import '../model/models.dart';
 import '../protocol/replies.dart';
 import 'radpro_client.dart';
+import '../settings/app_settings.dart';
 import 'reading_source.dart';
 import 'serial_transport.dart';
+
+typedef Opener = Future<SerialTransport?> Function(AppSettings settings);
 
 enum ConnState { disconnected, connecting, connected }
 
@@ -15,24 +18,22 @@ enum ConnState { disconnected, connecting, connected }
 enum SyncResult { ok, timeRefused, zoneRefused }
 
 class DeviceService extends ChangeNotifier implements ReadingSource {
-  DeviceService({
-    required this.opener,
-    this.pollInterval = const Duration(seconds: 1),
-    this.reconnectDelays = const [
-      Duration(seconds: 2),
-      Duration(seconds: 5),
-      Duration(seconds: 10),
-      Duration(seconds: 30),
-    ],
-  });
+  DeviceService({required this.opener, AppSettings Function()? settings})
+      : _settingsOf = settings ?? (() => AppSettings.defaults);
 
-  final Future<SerialTransport?> Function() opener;
-  final Duration pollInterval;
+  final Opener opener;
+  final AppSettings Function() _settingsOf;
+
+  /// Snapshot taken at the last connect; changes in Settings apply on the
+  /// next connect.
+  AppSettings _settings = AppSettings.defaults;
+
+  Duration get pollInterval => _settings.pollInterval;
 
   /// After the link fails (3 polls without a reply) while the cable is still
   /// in, connect is retried after each of these delays, then every last one,
   /// until it works, the user taps Disconnect, or the cable is pulled.
-  final List<Duration> reconnectDelays;
+  List<Duration> get reconnectDelays => _settings.reconnectDelays;
 
   ConnState _state = ConnState.disconnected;
   DeviceInfo? _info;
@@ -90,10 +91,11 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
   Future<void> _connect() async {
     if (_state != ConnState.disconnected) return;
     final gen = ++_gen;
+    _settings = _settingsOf();
     _setState(ConnState.connecting);
     SerialTransport? t;
     try {
-      t = await opener();
+      t = await opener(_settings);
     } catch (e) {
       debugLog.add('ERR', 'open failed: $e');
     }
@@ -109,7 +111,17 @@ class DeviceService extends ChangeNotifier implements ReadingSource {
       if (_retrying) _scheduleReconnect();
       return;
     }
-    final client = RadProClient(t);
+    final client = RadProClient(
+      t,
+      inactivityTimeout: _settings.replyTimeout,
+      settleAfterTimeout: _settings.settleAfterTimeout,
+      kickEnabled: _settings.kickEnabled,
+      kickAfter: _settings.kickAfter,
+      kickCommand: _settings.kickCommand,
+      kickCollect: _settings.kickCollect,
+      kickSettle: _settings.kickSettle,
+      maxKicks: _settings.maxKicks,
+    );
     _transport = t;
     _client = client;
     _failures = 0;

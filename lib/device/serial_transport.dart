@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:usb_serial/usb_serial.dart';
 
 import '../debug/debug_log.dart';
+import '../settings/app_settings.dart';
 
 abstract class SerialTransport {
   Stream<Uint8List> get input;
@@ -21,7 +22,7 @@ class UsbSerialTransport implements SerialTransport {
   static const int ch340Vid = 0x1A86;
 
   /// Lists USB devices (logging VID/PID of each) and opens the first CH340.
-  static Future<UsbSerialTransport?> openFirst() async {
+  static Future<UsbSerialTransport?> openFirst(AppSettings s) async {
     final devices = await UsbSerial.listDevices();
     debugLog.add('USB', '${devices.length} device(s) listed');
     for (final d in devices) {
@@ -50,12 +51,26 @@ class UsbSerialTransport implements SerialTransport {
       debugLog.add('USB', 'open() failed');
       return null;
     }
-    await port.setDTR(false);
-    await port.setRTS(false);
-    await port.setPortParameters(115200, UsbPort.DATABITS_8, UsbPort.STOPBITS_1,
-        UsbPort.PARITY_NONE);
+    await port.setDTR(s.dtr);
+    await port.setRTS(s.rts);
+    final dataBits = switch (s.dataBits) {
+      5 => UsbPort.DATABITS_5,
+      6 => UsbPort.DATABITS_6,
+      7 => UsbPort.DATABITS_7,
+      _ => UsbPort.DATABITS_8,
+    };
+    final parity = switch (s.parity) {
+      Parity.odd => UsbPort.PARITY_ODD,
+      Parity.even => UsbPort.PARITY_EVEN,
+      Parity.none => UsbPort.PARITY_NONE,
+    };
+    final stop = s.stopBits == 2 ? UsbPort.STOPBITS_2 : UsbPort.STOPBITS_1;
+    await port.setPortParameters(s.baud, dataBits, stop, parity);
     await port.setFlowControl(UsbPort.FLOW_CONTROL_OFF);
-    debugLog.add('USB', 'opened 115200 8N1');
+    debugLog.add(
+        'USB',
+        'opened ${s.baud} ${s.dataBits}${s.parity.name[0].toUpperCase()}'
+            '${s.stopBits} dtr=${s.dtr} rts=${s.rts}');
     return UsbSerialTransport._(port);
   }
 

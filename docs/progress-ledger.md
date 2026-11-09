@@ -36,3 +36,5 @@ Pre-flight (2026-11-09, plan 2026-11-08): T1 AppSettings/SettingsStore -> T2 (se
 Ruling: executing Native (user, 2026-11-09), in place on main in android-app/ (same as the earlier plan; rule 5) — cost if wrong: commits land on main.
 Task 1 Ruling: AppSettings.defaults is `static final` (not const) and per-key change is `withValue(key, v)` instead of a 25-parameter copyWith; SettingSpec gained `alternative` (a valid non-default value, for the round-trip test) and `appSettingSpecs` is a getter (clockValidFrom max = today) — cost if wrong: none.
 Task 1: complete (flutter test -> 135/135 pass, flutter analyze clean)
+Task 2 Ruling: DeviceService's settings callback is optional (defaults to AppSettings.defaults) and DatalogImporter takes optional attempts/clockValidFrom/futureSlack defaulting to AppSettings.defaults; main.dart/home_shell/LogRecorder pass the live values from the SettingsStore in Task 3 (where the store is loaded) — cost if wrong: none.
+Task 2: complete (flutter test -> 141/141 pass, flutter analyze clean)

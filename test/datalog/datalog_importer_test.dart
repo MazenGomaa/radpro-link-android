@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:radprolink/settings/app_settings.dart';
 import 'package:radprolink/data/app_database.dart';
 import 'package:radprolink/datalog/datalog_importer.dart';
 import 'package:radprolink/device/device_service.dart';
@@ -39,8 +40,8 @@ void main() {
     db = await AppDatabase.open(path: inMemoryDatabasePath);
     t = FakeTransport(handler: (r) => unit(r, datalog));
     dev = DeviceService(
-      opener: () async => t, // reads `t` at each connect
-      pollInterval: const Duration(hours: 1),
+      opener: (_) async => t, // reads `t` at each connect
+      settings: () => AppSettings.defaults.withValue('pollIntervalMs', 3600000),
     );
     await dev.connect();
     expect(dev.state, ConnState.connected);
@@ -297,5 +298,43 @@ void main() {
     await imp.downloadAndImport(unit: DoseUnit.uSvh);
     expect(states.first, isTrue);
     expect(imp.busy, isFalse);
+  });
+
+  test('importer attempts 1 does not retry', () async {
+    var n = 0;
+    t.handler = (r) {
+      if (r.startsWith('GET datalog')) {
+        n++;
+        return 'OK time,tubePulseCount;;1,x';
+      }
+      return unit(r, datalog);
+    };
+    await expectLater(
+      DatalogImporter(dev, db, attempts: 1)
+          .downloadAndImport(unit: DoseUnit.uSvh),
+      throwsA(anything),
+    );
+    expect(n, 1);
+  });
+
+  test('importer honours clockValidFrom and futureSlack', () async {
+    // Records are from 2025-11; a clock-valid limit after them marks suspect.
+    await DatalogImporter(dev, db, clockValidFrom: 1800000000)
+        .downloadAndImport(unit: DoseUnit.uSvh);
+    expect((await db.sessions()).every((s) => s.clockSuspect), isTrue);
+    await db.close();
+    db = await AppDatabase.open(path: inMemoryDatabasePath);
+    // Phone clock before the records: zero slack marks them suspect,
+    // a huge slack does not.
+    DateTime early() => DateTime.utc(2025, 1, 1);
+    await DatalogImporter(dev, db,
+            clock: early, futureSlack: const Duration(days: 3650))
+        .downloadAndImport(unit: DoseUnit.uSvh);
+    expect((await db.sessions()).any((s) => s.clockSuspect), isFalse);
+    await db.close();
+    db = await AppDatabase.open(path: inMemoryDatabasePath);
+    await DatalogImporter(dev, db, clock: early, futureSlack: Duration.zero)
+        .downloadAndImport(unit: DoseUnit.uSvh);
+    expect((await db.sessions()).every((s) => s.clockSuspect), isTrue);
   });
 }

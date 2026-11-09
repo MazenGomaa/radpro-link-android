@@ -39,6 +39,8 @@ class RadProClient {
     this.kickCommand = 'GET devicePower',
     this.kickCollect = const Duration(milliseconds: 100),
     this.kickSettle = const Duration(milliseconds: 200),
+    this.kickEnabled = true,
+    this.maxKicks = 20,
   }) {
     _inputSub = _transport.input.listen(
       _onBytes,
@@ -71,7 +73,11 @@ class RadProClient {
   /// until a line arrives: the unit ignores a kick while it is still sending a
   /// long reply (GET datalog), and the stuck tail comes only at the end.
   final Duration kickAfter;
-  static const int maxKicks = 20;
+  final int maxKicks;
+
+  /// False for devices without the CH340 quirk: no kick is ever sent, a silent
+  /// request just times out.
+  final bool kickEnabled;
   final String kickCommand;
   final Duration kickCollect;
 
@@ -145,7 +151,8 @@ class RadProClient {
     // a silent unit gets a single kick.
     final collecting = _kickLines.isNotEmpty;
     final silentAfterKick = _kicked && !_bytesSinceKick;
-    if (collecting ||
+    if (!kickEnabled ||
+        collecting ||
         silentAfterKick ||
         _kicks >= maxKicks ||
         _inFlight == null) {

@@ -6,6 +6,7 @@ import '../device/device_service.dart';
 import '../history/stats.dart';
 import '../model/models.dart';
 import '../protocol/datalog.dart';
+import '../settings/app_settings.dart';
 
 class ImportResult {
   const ImportResult(
@@ -42,22 +43,29 @@ class DatalogRefused implements Exception {
   String toString() => 'Unit answered ERROR to GET datalog';
 }
 
-/// Before this the unit clock is taken as not set.
-const clockValidFrom = 1577836800; // 2020-01-01 UTC
-
-/// A session is clock_suspect if it starts before [clockValidFrom] or ends
-/// more than this after the phone's current time (corrupt unit clock).
-const clockFutureSlack = Duration(days: 1);
-
-/// Download attempts when a reply does not parse (bytes lost on the link).
-const datalogAttempts = 3;
-
 /// Downloads the unit's datalog (`GET datalog`) and stores it as History
 /// sessions (source `device`). Nothing is written unless the whole reply
 /// arrived and parsed.
 class DatalogImporter extends ChangeNotifier {
-  DatalogImporter(this._device, this._db, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  /// [attempts]: download tries when a reply does not parse (bytes lost on the
+  /// link). A session is clock_suspect if it starts before [clockValidFrom]
+  /// (unix s: unit clock not set) or ends more than [futureSlack] after the
+  /// phone's current time (corrupt unit clock).
+  DatalogImporter(
+    this._device,
+    this._db, {
+    DateTime Function()? clock,
+    int? attempts,
+    int? clockValidFrom,
+    Duration? futureSlack,
+  }) : _clock = clock ?? DateTime.now,
+       attempts = attempts ?? AppSettings.defaults.datalogAttempts,
+       clockValidFrom = clockValidFrom ?? AppSettings.defaults.clockValidFrom,
+       futureSlack = futureSlack ?? AppSettings.defaults.futureSlack;
+
+  final int attempts;
+  final int clockValidFrom;
+  final Duration futureSlack;
 
   final DeviceService _device;
   final AppDatabase _db;
@@ -102,7 +110,7 @@ class DatalogImporter extends ChangeNotifier {
         final sw = Stopwatch()..start();
         debugLog.add(
           'DLOG',
-          'download started (attempt $attempt/$datalogAttempts)',
+          'download started (attempt $attempt/$attempts)',
         );
         _bytes = 0;
         notifyListeners();
@@ -129,7 +137,7 @@ class DatalogImporter extends ChangeNotifier {
             'DLOG',
             'garbled reply (bytes lost on the link) at char $at: ${e.message} "${e.source}"',
           );
-          if (attempt >= datalogAttempts) rethrow;
+          if (attempt >= attempts) rethrow;
         }
       }
       final res = await _store(
@@ -156,7 +164,7 @@ class DatalogImporter extends ChangeNotifier {
   ) async {
     final known = await _db.deviceRecords(uid);
     final futureLimit =
-        _clock().add(clockFutureSlack).millisecondsSinceEpoch ~/ 1000;
+        _clock().add(futureSlack).millisecondsSinceEpoch ~/ 1000;
     final newSessions = <(Session, List<Reading>)>[];
     final appends = <(int, int, List<Reading>)>[];
     var added = 0, skipped = 0;

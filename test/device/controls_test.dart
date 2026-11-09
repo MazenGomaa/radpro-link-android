@@ -1,5 +1,6 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:radprolink/settings/app_settings.dart';
 import 'package:radprolink/device/device_service.dart';
 
 import '../fakes/fake_transport.dart';
@@ -35,8 +36,8 @@ void main() {
         },
       );
       final s = DeviceService(
-        opener: () async => t,
-        pollInterval: const Duration(hours: 1),
+        opener: (_) async => t,
+        settings: () => AppSettings.defaults.withValue('pollIntervalMs', 3600000),
       );
       s.connect();
       async.flushMicrotasks();
@@ -178,7 +179,7 @@ void main() {
 
   test('control while disconnected throws StateError', () {
     fakeAsync((async) {
-      final s = DeviceService(opener: () async => null);
+      final s = DeviceService(opener: (_) async => null);
       expect(() => s.setPower(true), throwsStateError);
     });
   });

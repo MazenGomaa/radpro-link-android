@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:radprolink/settings/app_settings.dart';
 import 'package:radprolink/device/device_service.dart';
 import 'package:radprolink/model/models.dart';
 import 'package:radprolink/protocol/replies.dart';
@@ -12,7 +13,7 @@ void main() {
   test('connect reads id/sensitivity/type/power/tz, then one LiveReading per second', () {
     fakeAsync((async) {
       final t = FakeTransport(handler: healthyUnit);
-      final s = DeviceService(opener: () async => t);
+      final s = DeviceService(opener: (_) async => t);
       final out = <LiveReading>[];
       s.readings.listen(out.add);
       s.connect();
@@ -36,7 +37,7 @@ void main() {
 
   test('opener returning null leaves state disconnected', () {
     fakeAsync((async) {
-      final s = DeviceService(opener: () async => null);
+      final s = DeviceService(opener: (_) async => null);
       s.connect();
       async.flushMicrotasks();
       expect(s.state, ConnState.disconnected);
@@ -48,7 +49,7 @@ void main() {
       final t = FakeTransport(
         handler: (r) => r == 'GET tubeRate' ? 'ERROR' : healthyUnit(r),
       );
-      final s = DeviceService(opener: () async => t);
+      final s = DeviceService(opener: (_) async => t);
       s.connect();
       async.flushMicrotasks();
       expect(s.state, ConnState.connected);
@@ -66,7 +67,7 @@ void main() {
       var opens = 0;
       late FakeTransport t;
       final s = DeviceService(
-        opener: () async {
+        opener: (_) async {
           opens++;
           return t = FakeTransport(
             handler: (r) =>
@@ -94,7 +95,7 @@ void main() {
     fakeAsync((async) {
       var opens = 0;
       final s = DeviceService(
-        opener: () async {
+        opener: (_) async {
           opens++;
           return FakeTransport(
             handler: (r) => r == 'GET tubeRate' ? 'ERROR' : healthyUnit(r),
@@ -114,7 +115,7 @@ void main() {
   test('disconnect clears the cached unit state (review #10)', () {
     fakeAsync((async) {
       final t = FakeTransport(handler: healthyUnit);
-      final s = DeviceService(opener: () async => t);
+      final s = DeviceService(opener: (_) async => t);
       s.connect();
       async.elapse(const Duration(seconds: 2));
       expect(s.info, isNotNull);
@@ -138,7 +139,7 @@ void main() {
       final t = FakeTransport(
         handler: (r) => r == 'GET devicePower' ? 'OK $power' : healthyUnit(r),
       );
-      final s = DeviceService(opener: () async => t);
+      final s = DeviceService(opener: (_) async => t);
       s.connect();
       async.flushMicrotasks();
       expect(s.poweredOn, isTrue);
@@ -153,7 +154,7 @@ void main() {
     fakeAsync((async) {
       final t = FakeTransport(handler: healthyUnit);
       final open = Completer<FakeTransport?>();
-      final s = DeviceService(opener: () => open.future);
+      final s = DeviceService(opener: (_) => open.future);
       s.connect();
       async.flushMicrotasks();
       expect(s.state, ConnState.connecting);
@@ -174,8 +175,8 @@ void main() {
         handler: (r) => r == 'GET deviceId' && !idOk ? 'ERROR' : healthyUnit(r),
       );
       final s = DeviceService(
-        opener: () async => t,
-        pollInterval: const Duration(hours: 1),
+        opener: (_) async => t,
+        settings: () => AppSettings.defaults.withValue('pollIntervalMs', 3600000),
       );
       s.connect();
       async.flushMicrotasks();
@@ -193,7 +194,7 @@ void main() {
   test('unplug -> state disconnected', () {
     fakeAsync((async) {
       final t = FakeTransport(handler: healthyUnit);
-      final s = DeviceService(opener: () async => t);
+      final s = DeviceService(opener: (_) async => t);
       s.connect();
       async.flushMicrotasks();
       t.unplug();
@@ -210,7 +211,7 @@ void main() {
             ? null
             : healthyUnit(r),
       );
-      final s = DeviceService(opener: () async => t);
+      final s = DeviceService(opener: (_) async => t);
       s.connect();
       async.flushMicrotasks();
       quiet = true; // silent from now on, including the kick
@@ -229,7 +230,7 @@ void main() {
           return healthyUnit(r);
         },
       );
-      final s = DeviceService(opener: () async => t);
+      final s = DeviceService(opener: (_) async => t);
       s.connect();
       async.elapse(const Duration(seconds: 6));
       expect(s.info?.software, 'Rad Pro 3.1.2test2/en');
@@ -243,7 +244,7 @@ void main() {
       final t = FakeTransport(
         handler: (r) => r == 'GET deviceId' ? null : healthyUnit(r),
       );
-      final s = DeviceService(opener: () async => t);
+      final s = DeviceService(opener: (_) async => t);
       s.connect();
       async.elapse(const Duration(seconds: 6));
       expect(s.state, ConnState.connected);
@@ -253,6 +254,25 @@ void main() {
       expect(s.poweredOn, isTrue);
       expect(s.timeZone, 2.0);
       expect(t.sent.where((r) => r == 'GET deviceId').length, 1);
+      s.disconnect();
+    });
+  });
+
+  test('DeviceService uses pollInterval from settings (200 ms -> 5 polls in 1 s)',
+      () {
+    fakeAsync((async) {
+      final t = FakeTransport(handler: healthyUnit);
+      final s = DeviceService(
+        opener: (_) async => t,
+        settings: () => AppSettings.defaults.withValue('pollIntervalMs', 200),
+      );
+      final out = <LiveReading>[];
+      s.readings.listen(out.add);
+      s.connect();
+      async.flushMicrotasks();
+      out.clear();
+      async.elapse(const Duration(seconds: 1));
+      expect(out.length, 5);
       s.disconnect();
     });
   });
