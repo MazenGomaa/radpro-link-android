@@ -178,3 +178,9 @@
 - Plan: `docs/plans/2026-11-08-multi-device-settings-picker.md` (10 tasks: Settings -> APK +12, Picker/profiles -> APK +13).
 - User chose scope "Parts 1 and 2 in order" (Bluetooth = Part 3, later) and confirmed the settings ranges table.
 - Execution method not chosen yet (Native recommended). No app code written this session.
+
+## 2026-11-09: APK 1.0.0+12 (Settings) tested by the user: works
+- Log: connect at 1 s polls, poll interval changed to 2000 ms, reconnect at 09:56:10 -> polls 2 s apart
+  (12.898, 14.899, 16.899 ...). CH340 kick still flushes GET deviceId. UT334A connects and reads normally.
+- User feedback on the screen: does not look like a settings menu; expanding a section pushes the lower
+  sections out of reach; wants an explicit Save/Apply so edits are visibly confirmed. Redesign planned with the user.

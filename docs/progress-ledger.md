@@ -40,3 +40,7 @@ Task 2 Ruling: DeviceService's settings callback is optional (defaults to AppSet
 Task 2: complete (flutter test -> 141/141 pass, flutter analyze clean)
 Task 3 Ruling: baud is a number field (1200..3000000) instead of list+custom; reset confirm via dialog; SettingsScope (InheritedNotifier) carries the store to screens (dose-unit dialog lists the default first, HomeShell pushes importer/recorder values) — cost if wrong: none.
 Task 3: complete (flutter test -> 148/148 pass, analyze clean); APK 1.0.0+12 (arm64 19.3 MB) sent, awaiting user log
+Task 3: APK +12 ACCEPTED by user log 2026-11-09 (2 s polls after reconnect). UI redesign requested (look, expanding sections, explicit Save) before Part 2.
+Task 3 (follow-up): Ruling: settings UI redesigned per user choice 2026-11-09 (sub-page per group, edit dialog with Save disabled while invalid, "Saved. Applies on the next connect" message, resets in the overflow menu, clock date via date picker) — user picked both options in a question, taken as the plan OK — cost if wrong: one more UI pass.
+Task 3 (follow-up): Ruling: this rebuild is 1.0.0+13, so the picker APK (plan Task 9) becomes +14 — every APK needs a new build number (docs/dev.md) — cost if wrong: none.
+Task 3 (follow-up): flutter test -> 152/152 pass, analyze clean; APK 1.0.0+13 sent, awaiting user check
