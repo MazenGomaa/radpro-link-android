@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../data/app_database.dart';
 import '../datalog/datalog_importer.dart';
 import '../debug/debug_log_screen.dart';
+import '../device/device_registry.dart';
 import '../device/device_service.dart';
 import '../logging/log_recorder.dart';
 import '../settings/settings_scope.dart';
 import 'controls_screen.dart';
+import 'device_picker_sheet.dart';
 import 'history_screen.dart';
 import 'live_screen.dart';
 import 'settings_screen.dart';
@@ -19,11 +21,13 @@ class HomeShell extends StatefulWidget {
     required this.device,
     required this.recorder,
     required this.db,
+    required this.registry,
   });
 
   final DeviceService device;
   final LogRecorder recorder;
   final AppDatabase db;
+  final DeviceRegistry registry;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -94,7 +98,14 @@ class _HomeShellState extends State<HomeShell> {
       appBar: AppBar(
         title: const Text('Rad Pro Link'),
         actions: [
-          _ConnectionBadge(device: widget.device),
+          ConnectionBadge(
+            device: widget.device,
+            onTap: (context) => showDevicePicker(
+              context,
+              registry: widget.registry,
+              device: widget.device,
+            ),
+          ),
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
@@ -103,7 +114,8 @@ class _HomeShellState extends State<HomeShell> {
               if (store == null) return;
               Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => SettingsScreen(store: store),
+                  builder: (_) =>
+                      SettingsScreen(store: store, registry: widget.registry),
                 ),
               );
             },
@@ -163,10 +175,11 @@ class _KeepAliveState extends State<_KeepAlive>
 }
 
 /// Small status in the app bar: filled dot = connected, spinner =
-/// connecting, hollow dot = not connected.
-class _ConnectionBadge extends StatelessWidget {
-  const _ConnectionBadge({required this.device});
+/// connecting, hollow dot = not connected. Tap opens the device picker.
+class ConnectionBadge extends StatelessWidget {
+  const ConnectionBadge({super.key, required this.device, this.onTap});
   final DeviceService device;
+  final void Function(BuildContext context)? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -194,23 +207,28 @@ class _ConnectionBadge extends StatelessWidget {
         };
         return Semantics(
           label: 'Unit: $label',
+          button: onTap != null,
           excludeSemantics: true,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                mark,
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: device.state == ConnState.connected
-                        ? scheme.onSurface
-                        : muted,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap == null ? null : () => onTap!(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  mark,
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: device.state == ConnState.connected
+                          ? scheme.onSurface
+                          : muted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );

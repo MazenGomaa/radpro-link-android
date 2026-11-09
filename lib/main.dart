@@ -56,7 +56,12 @@ Future<void> main() async {
   runApp(
     SettingsScope(
       store: settings,
-      child: RadProLinkApp(device: device, recorder: recorder, db: db),
+      child: RadProLinkApp(
+        device: device,
+        recorder: recorder,
+        db: db,
+        registry: registry,
+      ),
     ),
   );
   device.connect(); // device may already be attached at launch
@@ -68,11 +73,13 @@ class RadProLinkApp extends StatelessWidget {
     required this.device,
     required this.recorder,
     required this.db,
+    required this.registry,
   });
 
   final DeviceService device;
   final LogRecorder recorder;
   final AppDatabase db;
+  final DeviceRegistry registry;
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +87,12 @@ class RadProLinkApp extends StatelessWidget {
       title: 'Rad Pro Link',
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
-      home: HomeShell(device: device, recorder: recorder, db: db),
+      home: HomeShell(
+        device: device,
+        recorder: recorder,
+        db: db,
+        registry: registry,
+      ),
     );
   }
 }
