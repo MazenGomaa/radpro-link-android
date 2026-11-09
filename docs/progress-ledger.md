@@ -44,3 +44,6 @@ Task 3: APK +12 ACCEPTED by user log 2026-11-09 (2 s polls after reconnect). UI 
 Task 3 (follow-up): Ruling: settings UI redesigned per user choice 2026-11-09 (sub-page per group, edit dialog with Save disabled while invalid, "Saved. Applies on the next connect" message, resets in the overflow menu, clock date via date picker) — user picked both options in a question, taken as the plan OK — cost if wrong: one more UI pass.
 Task 3 (follow-up): Ruling: this rebuild is 1.0.0+13, so the picker APK (plan Task 9) becomes +14 — every APK needs a new build number (docs/dev.md) — cost if wrong: none.
 Task 3 (follow-up): flutter test -> 152/152 pass, analyze clean; APK 1.0.0+13 sent, awaiting user check
+Task 3 (follow-up): APK +13 ACCEPTED by user 2026-11-09 ("All fine"). Part 1 done; starting Part 2 (Task 4).
+Task 4 Ruling: profile JSON uses the Settings keys and validates through the same SettingSpecs (new SettingSpec.accept returns null on bad input); fromJson takes a fallback profile per key; profile also has withValue/valueOf for the shared edit UI (Task 9) — cost if wrong: none.
+Task 4: complete (flutter test -> 159/159 pass, analyze clean)

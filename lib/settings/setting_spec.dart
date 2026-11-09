@@ -72,13 +72,17 @@ class SettingSpec<T extends Object> {
 
   /// The stored [raw] value when it has the right type and is valid, else the
   /// default. Never throws.
-  T clampOrDefault(Object? raw) {
+  T clampOrDefault(Object? raw) => accept(raw) ?? defaultValue;
+
+  /// [raw] as a valid value, or null when it has the wrong type or is out of
+  /// range. Never throws.
+  T? accept(Object? raw) {
     try {
       final T? v = parse != null ? parse!(raw) : (raw is T ? raw : null);
-      if (v == null || validate(v) != null) return defaultValue;
+      if (v == null || validate(v) != null) return null;
       return v;
     } catch (_) {
-      return defaultValue;
+      return null;
     }
   }
 }

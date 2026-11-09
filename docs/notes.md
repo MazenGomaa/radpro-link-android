@@ -184,3 +184,6 @@
   (12.898, 14.899, 16.899 ...). CH340 kick still flushes GET deviceId. UT334A connects and reads normally.
 - User feedback on the screen: does not look like a settings menu; expanding a section pushes the lower
   sections out of reach; wants an explicit Save/Apply so edits are visibly confirmed. Redesign planned with the user.
+
+## 2026-11-09: APK 1.0.0+13 (redesigned Settings) tested by the user: all fine
+- Sub-pages per group, edit dialog with Save/Cancel, "Saved. Applies on the next connect". Part 1 done.
