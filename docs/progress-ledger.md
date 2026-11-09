@@ -31,3 +31,8 @@ Task 6 Ruling: controls throw StateError when disconnected and are disabled whil
 Task 6: complete (flutter test -> 80/80 pass, flutter analyze clean)
 Final review: self-review (no subagent spawned: tool policy says spawn only when the user asks). Fixed: chart maxY when all rates are 0. Minor (deferred): CSV column phone_time_iso holds unit time for imported (device) sessions.
 Review 2026-11-05: whole-app review, 18 findings fixed on review/whole-app (125 tests), APK 1.0.0+11.
+# SDD ledger — plan: docs/plans/2026-11-08-multi-device-settings-picker.md (appended below the earlier plan)
+Pre-flight (2026-11-09, plan 2026-11-08): T1 AppSettings/SettingsStore -> T2 (settings in client/service/importer), T3 (screen), T4 (generic values), T7 (registry); T4 ConnectionProfile -> T5 open(), T7; T5 UsbDeviceRef -> T7, T8, T9; T6 unsupported -> T9 UI. Names consistent; no conflicts.
+Ruling: executing Native (user, 2026-11-09), in place on main in android-app/ (same as the earlier plan; rule 5) — cost if wrong: commits land on main.
+Task 1 Ruling: AppSettings.defaults is `static final` (not const) and per-key change is `withValue(key, v)` instead of a 25-parameter copyWith; SettingSpec gained `alternative` (a valid non-default value, for the round-trip test) and `appSettingSpecs` is a getter (clockValidFrom max = today) — cost if wrong: none.
+Task 1: complete (flutter test -> 135/135 pass, flutter analyze clean)
