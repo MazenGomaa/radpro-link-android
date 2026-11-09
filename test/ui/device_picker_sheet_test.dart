@@ -198,4 +198,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('USB Serial'), findsOneWidget);
   });
+
+  testWidgets('hint says a tap remembers the device', (tester) async {
+    await pumpPicker(tester);
+    await openSheet(tester);
+    expect(
+      find.text('Tap a device to remember it and connect.'),
+      findsOneWidget,
+    );
+  });
 }

@@ -67,6 +67,7 @@ class DeviceRegistry extends ChangeNotifier {
   /// Remembers [ref] as the device to connect to, with profile [p].
   Future<void> remember(UsbDeviceRef ref, ConnectionProfile p) async {
     _remembered = ref;
+    debugLog.add('PICK', 'remembered ${ref.idText} (${ref.product}) $p');
     await _prefs.setString(_rememberedKey, jsonEncode(ref.toJson()));
     await _storeProfile(ref, p);
     notifyListeners();
@@ -74,7 +75,9 @@ class DeviceRegistry extends ChangeNotifier {
 
   /// Clears the remembered device; its stored profile stays.
   Future<void> forget() async {
+    final old = _remembered;
     _remembered = null;
+    if (old != null) debugLog.add('PICK', 'forgot ${old.idText}');
     await _prefs.remove(_rememberedKey);
     notifyListeners();
   }

@@ -157,6 +157,15 @@ class _DevicePickerSheetState extends State<_DevicePickerSheet> {
           if (remembered != null && !rememberedAttached)
             _tile(remembered, attached: false),
           for (final d in found) _tile(d, attached: true),
+          if (found.isNotEmpty && !rememberedAttached)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                'Tap a device to remember it and connect.',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: AppColors.of(context).muted),
+              ),
+            ),
         ],
       );
     },

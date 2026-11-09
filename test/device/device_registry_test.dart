@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:radprolink/debug/debug_log.dart';
 import 'package:radprolink/device/connection_profile.dart';
 import 'package:radprolink/device/device_registry.dart';
 import 'package:radprolink/device/serial_transport.dart';
@@ -159,5 +160,14 @@ void main() {
       expect(await open(AppSettings.defaults), isNull);
       expect(listed, 0);
     });
+  });
+
+  test('remember and forget write PICK lines to the debug log', () async {
+    final r = await DeviceRegistry.load();
+    await r.remember(ch340, r.profileFor(ch340, AppSettings.defaults));
+    await r.forget();
+    final picks = debugLog.lines.where((l) => l.contains(' PICK ')).toList();
+    expect(picks[picks.length - 2], contains('remembered 1A86:7523'));
+    expect(picks.last, contains('forgot 1A86:7523'));
   });
 }
