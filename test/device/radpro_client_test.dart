@@ -170,7 +170,7 @@ void main() {
   });
 
   test('kick ignored while the unit sends; the tail stuck at the end is flushed by another kick', () {
-    // test phone log 2026-11-05 05:01:09: first kick went out mid-transfer (ignored by
+    // test-phone log 2026-11-05 05:01:09: first kick went out mid-transfer (ignored by
     // the unit), the last part was then held by the CH340 until the 3 s timeout.
     fakeAsync((async) {
       var sending = true;

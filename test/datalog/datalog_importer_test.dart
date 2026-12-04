@@ -155,7 +155,7 @@ void main() {
   });
 
   test('clock set back inside a unit session: split, no fake spike', () async {
-    // test phone log 2026-11-05: sync moved the unit clock back 2 h mid-session.
+    // test-phone log 2026-11-05: sync moved the unit clock back 2 h mid-session.
     datalog =
         'OK time,tubePulseCount;;1762257600,100;1762257660,110'
         ';1762250000,200;1762250060,210';

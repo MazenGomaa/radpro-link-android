@@ -15,7 +15,7 @@
 - All work and every .md file stay inside `android-app/` (CLAUDE.md rule 5). No `task-start`/`task-done` scripts; append one line per task to `docs/progress-ledger.md`.
 - Never assume, ask. Settings ranges (Task 1 table) are shown to the user and confirmed **before** Task 1 code.
 - Facts stay in code: command names, uint32 limits, ms per minute, chart tick steps, text formats. Everything else in "What exists today" of the spec is a setting; the default equals today's value, so behaviour without changes is identical.
-- Works on other phones: no test phone-specific code, no fixed screen sizes, no single ABI. `uses-feature usb.host` stays `required="false"`; no USB host → picker shows USB as unavailable, no failure.
+- Works on other phones: no phone-specific code, no fixed screen sizes, no single ABI. `uses-feature usb.host` stays `required="false"`; no USB host → picker shows USB as unavailable, no failure.
 - CH340 on the UT334A is the regression test for every APK. Existing 125 tests must pass after every task; `flutter analyze` clean.
 - Test APK: release, `--split-per-abi`, send only `app-arm64-v8a-release.apk` (under 30 MiB), bump `pubspec.yaml` build number (+12, +13), in-app debug log with Copy (docs/dev.md). No phone on the PC: stop after each APK, wait for the user's pasted log, log result in `docs/notes.md`.
 - Changes to settings apply on the next connect, except debug log length (at once).

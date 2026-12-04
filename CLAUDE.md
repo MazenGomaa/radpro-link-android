@@ -36,7 +36,7 @@ since ea91926). Open firmware items (fork, need "erase it"): whole-hour zones on
 Next APK = +16.
 
 Hard-won facts (details in `docs/notes.md`):
-- Test phone: Samsung test phone (arm64). Send only `app-arm64-v8a-release.apk`.
+- Test phone: a test phone (arm64). Send only `app-arm64-v8a-release.apk`.
 - APKs are **release, split per ABI** (debug is 144 MB, upload limit 30 MiB): `docs/dev.md`.
 - CH340 quirk: a reply whose length is a multiple of 32 bytes (GET deviceId = 64) is held by Android until the
   next short reply. `RadProClient` sends a "kick" (`GET devicePower`) after 500 ms of silence. Do not remove it.
