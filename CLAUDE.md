@@ -40,8 +40,7 @@ Settings accepted (+12 log, +13 "all fine"). **APK 1.0.0+15 sent 2026-11-09, use
 After the log: notes entry, then Task 10 is mostly done (README/CLAUDE updated 2026-11-09; check), then the final
 whole-branch review (self-review unless the user asks for a subagent), rulings list to the user. Then Part 3 Bluetooth.
 Ledger: `docs/progress-ledger.md` (all rulings). +14 log: picker never used (no Forget seen) -> hint + PICK logs in +15.
-Open: the real unit UID is in `docs/notes.md` (2026-11-04 entry) and in git history; ask the user whether to
-replace it (history rewrite) before the repo goes public. Open firmware items (firmware project, need "erase it"):
+Open firmware items (firmware project, need "erase it"):
 whole-hour zones only; `stopDatalogRead()` on unplug.
 Next APK = +16.
 
@@ -57,9 +56,9 @@ Hard-won facts (details in `docs/notes.md`):
   append one line per task there.
 
 ## Repo
-- GitHub: github.com/MazenGomaa/radpro-link-android (`origin`, private). History rewritten 2026-12-04 (noreply
-  author, phone model removed); the repo was deleted and recreated so no old commit survives on GitHub.
-  Ask before any push.
+- GitHub: github.com/MazenGomaa/radpro-link-android (`origin`, public). History rewritten 2026-12-04 (noreply
+  author, phone model and unit UID replaced; UID placeholder `0123456789abcdef01234567`). Ask before any push.
+- Pre-rewrite backup (private, has the old history): `I:\claude-backup\radpro-link-backup-2026-12-04`.
 
 ## Build & test
 Commands, APK procedure and version-bump rule: `docs/dev.md`.

@@ -208,4 +208,6 @@
 - Self-contained: Rad Pro `comm.md` (MIT), the firmware GET/SET tables and build flags, and the USB serial / hum
   notes copied into `docs/reference/`; CLAUDE.md and plans no longer point into other projects.
 - `pubspec.lock` committed (the parent repo ignored `*.lock`; apps should commit it). Clean build after the move.
-- Still open: the real unit UID in the 2026-11-04 entry above (and in history): ask before going public.
+- Unit UID (user, same day): replaced in docs, tests and history by the placeholder `0123456789abcdef01234567`
+  (second rewrite, force-pushed). Backup moved to `I:\claude-backup\radpro-link-backup-2026-12-04`.
+- Repo made public again (user).
