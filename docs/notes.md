@@ -199,3 +199,13 @@
   the picker was never used to tap a device (Forget shows only on the remembered one); the UI did not say so.
 - +15: hint "Tap a device to remember it and connect." under the list; `PICK remembered/forgot` debug lines.
   User tests +15 in the next session (checklist in CLAUDE.md).
+
+## 2026-12-04: own repo, privacy rewrite, folder move
+- Split out of the firmware project (`git subtree split`), folder moved to `Desktop/Projects/radpro-link`.
+- Privacy (user): history rewritten with git-filter-repo (author email -> GitHub noreply, phone model -> "test
+  phone"), docs changed to "a test phone". GitHub repo radpro-link-android deleted by the user and recreated
+  (private), clean `main` pushed. Backup of the pre-rewrite folder kept outside the project folder.
+- Self-contained: Rad Pro `comm.md` (MIT), the firmware GET/SET tables and build flags, and the USB serial / hum
+  notes copied into `docs/reference/`; CLAUDE.md and plans no longer point into other projects.
+- `pubspec.lock` committed (the parent repo ignored `*.lock`; apps should commit it). Clean build after the move.
+- Still open: the real unit UID in the 2026-11-04 entry above (and in history): ask before going public.

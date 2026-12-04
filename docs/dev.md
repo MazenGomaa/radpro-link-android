@@ -1,6 +1,6 @@
 # Build & test (Rad Pro Link)
 
-Run from `android-app/`.
+Run from the repo root.
 
 | What | Command |
 |---|---|
@@ -24,5 +24,5 @@ Progress ledger for plan execution: `docs/progress-ledger.md`.
 The debug APK is ~144 MB; SendUserFile limit is 30 MiB. Test APKs are therefore **release, split per ABI**
 (debug-signed, same in-app debug log): `flutter build apk --release --split-per-abi`, then send
 `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` (+ `app-armeabi-v7a-release.apk` for old 32-bit phones).
-Approach taken from RFwalker (`Fapps/RFwalker/docs/progress/HANDOFF.md`). SendUserFile is deferred: load it with
+Approach taken from another Flutter project of the user (RFwalker). SendUserFile is deferred: load it with
 ToolSearch `select:SendUserFile`.

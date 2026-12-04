@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- All work and every .md file stay inside `android-app/` (CLAUDE.md rule 5). No `task-start`/`task-done` scripts; append one line per task to `docs/progress-ledger.md`.
+- All work and every .md file stay inside this repo (CLAUDE.md rule 5). No `task-start`/`task-done` scripts; append one line per task to `docs/progress-ledger.md`.
 - Never assume, ask. Settings ranges (Task 1 table) are shown to the user and confirmed **before** Task 1 code.
 - Facts stay in code: command names, uint32 limits, ms per minute, chart tick steps, text formats. Everything else in "What exists today" of the spec is a setting; the default equals today's value, so behaviour without changes is identical.
 - Works on other phones: no phone-specific code, no fixed screen sizes, no single ABI. `uses-feature usb.host` stays `required="false"`; no USB host → picker shows USB as unavailable, no failure.

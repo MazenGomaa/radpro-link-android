@@ -25,7 +25,7 @@ values** in the app.
   `GET devicePower`, collect 100 ms, settle 200 ms, 20 kicks max; stale reading 5 s; datalog 3 attempts;
   clock-valid-from 2020-01-01; future slack 1 day; debug log 2000 lines.
 
-## What other Rad Pro devices use (read from `../radpro`)
+## What other Rad Pro devices use (read from the Rad Pro source, 2026-11-05)
 
 | Device | Link to the phone | USB id |
 |---|---|---|
@@ -99,8 +99,8 @@ PL2303 drivers, so the main change is removing the CH340-only filter.
     `OK`/`ERROR` line, so the framer drops it and requests time out. This checks open, detect, write/read
     bytes and unplug/link loss only (the debug log shows TX and the dropped echo), not a working session.
   - **FTDI or HC-05 on the PC:** a working session needs the PC to answer like Rad Pro. Proposal (my call,
-    to confirm when building): a small PC script `android-app/tools/radpro_sim.py` (pyserial) that answers
-    the commands the app sends with fixed sample values. Stays inside `android-app/` (rule 5).
+    to confirm when building): a small PC script `tools/radpro_sim.py` (pyserial) that answers
+    the commands the app sends with fixed sample values. Stays inside this repo (rule 5).
   - CH340 on the UT334A stays the regression test for every part.
 - No other Rad Pro device is available: CDC (0483:5740) support is tested in unit tests and by FTDI only.
 

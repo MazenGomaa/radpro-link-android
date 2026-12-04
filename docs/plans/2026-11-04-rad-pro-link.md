@@ -8,11 +8,11 @@
 
 **Tech Stack:** Flutter 3.47.7 / Dart 3.13.5 (installed); packages `usb_serial`, `sqflite`, `sqflite_common_ffi` (dev, tests), `path`, `path_provider`, `fl_chart`, `share_plus`, `flutter_foreground_task`. Add each with `flutter pub add <name>` (latest compatible) in the task that first needs it.
 
-**Spec:** No separate spec. The decisions are the user's answers from 2026-11-04 (recorded in `../../CLAUDE.md` rules and in this plan's Global Constraints), plus the protocol in `../../../radpro/docs/comm.md` and `../../../radpro/platform.io/src/peripherals/comm.c`.
+**Spec:** No separate spec. The decisions are the user's answers from 2026-11-04 (recorded in `CLAUDE.md` rules and in this plan's Global Constraints), plus the protocol in `../../../radpro/docs/comm.md` and `../../../radpro/platform.io/src/peripherals/comm.c`.
 
 ## Global Constraints
 
-- App name **Rad Pro Link**, Android package id **`com.mazengomaa.radprolink`**. Project lives in `android-app/` (Flutter project root = `android-app/`).
+- App name **Rad Pro Link**, Android package id **`com.mazengomaa.radprolink`**. Project lives in the repo root (was `android-app/` before the 2026-12-04 split).
 - Serial: `usb_serial` package, 115200 8N1, no flow control. USB device filter: CH340 vendor id `0x1A86` (6790). The CH340G product id on this unit is **unknown**: do not filter on it; the debug log must print VID/PID of every listed device.
 - Every request is ASCII + `\r\n`; every reply is one line ending `\r\n`, starting `OK` or `ERROR`. One request in flight at a time.
 - Live poll every **1 s**: `GET tubeRate`, `GET tubePulseCount`, `GET deviceBatteryVoltage`, `GET deviceTime`. Read once on connect: `GET deviceId`, `GET tubeSensitivity`, `GET tubeType`, `GET devicePower`, `GET deviceTimeZone`.
@@ -37,7 +37,7 @@
 
 ---
 
-## File Structure (`android-app/`)
+## File Structure (repo root)
 
 | File | Responsibility |
 |---|---|
@@ -65,7 +65,7 @@
 ### Task 1: Project scaffold, debug log, protocol framing and parsers
 
 **Files:**
-- Create: Flutter project in `android-app/` (`flutter create --org com.mazengomaa --project-name radprolink --platforms android .`), then set the label to `Rad Pro Link` in `android/app/src/main/AndroidManifest.xml` and `applicationId` `com.mazengomaa.radprolink` in `android/app/build.gradle(.kts)`.
+- Create: Flutter project in the repo root (`flutter create --org com.mazengomaa --project-name radprolink --platforms android .`), then set the label to `Rad Pro Link` in `android/app/src/main/AndroidManifest.xml` and `applicationId` `com.mazengomaa.radprolink` in `android/app/build.gradle(.kts)`.
 - Create: `lib/debug/debug_log.dart`, `lib/protocol/line_framer.dart`, `lib/protocol/replies.dart`, `docs/dev.md`
 - Modify: `CLAUDE.md` (add a 3-line "Build & test" pointer to `docs/dev.md`; keep the file small)
 - Test: `test/protocol/line_framer_test.dart`, `test/protocol/replies_test.dart`, `test/debug/debug_log_test.dart`
